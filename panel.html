@@ -91,6 +91,32 @@
         input[readonly] { background: rgba(0,0,0,0.5); cursor: not-allowed; opacity: 0.6; }
         .diploma-card { transition: all 0.2s ease; }
         .diploma-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(var(--wl-secondary) / 0.15); }
+        /* Preauthorizations: all controls must be legible, including implicit text inputs and readonly codes. */
+        #view-preautorizaciones { color: #f1f5f9; color-scheme: dark; }
+        #view-preautorizaciones input, #view-preautorizaciones select, #view-preautorizaciones textarea {
+            box-sizing: border-box; display: block; width: 100%; min-width: 0;
+            background: #0f172a; color: #f8fafc; -webkit-text-fill-color: #f8fafc;
+            caret-color: #f8fafc; border: 1px solid #64748b; border-radius: 8px;
+            padding: 11px 12px; font-size: 0.95rem; line-height: 1.5; opacity: 1;
+        }
+        #view-preautorizaciones input::placeholder { color: #a8b5c7; opacity: 1; }
+        #view-preautorizaciones input:focus, #view-preautorizaciones select:focus {
+            border-color: #93c5fd; outline: 2px solid #93c5fd; outline-offset: 2px;
+        }
+        #view-preautorizaciones input[readonly] { cursor: text; user-select: text; background: #1e293b; opacity: 1; }
+        #view-preautorizaciones select option { background: #0f172a; color: #f8fafc; }
+        #view-preautorizaciones input:-webkit-autofill {
+            -webkit-box-shadow: 0 0 0 1000px #0f172a inset; -webkit-text-fill-color: #f8fafc;
+        }
+        #view-preautorizaciones label { color: #e2e8f0; font-size: 0.75rem; line-height: 1.4; }
+        #view-preautorizaciones .text-slate-400 { color: #cbd5e1; }
+        #view-preautorizaciones .preaut-nombre, #view-preautorizaciones .preaut-cat, #view-preautorizaciones .preaut-meses { margin-top: 4px; }
+        #view-preautorizaciones #preaut-cursos > div { grid-template-columns: minmax(0,1fr); }
+        @media (min-width: 1100px) {
+            #view-preautorizaciones #preaut-cursos > div { grid-template-columns: minmax(0,2fr) minmax(0,1.6fr) minmax(0,1fr) auto; }
+        }
+        #view-preautorizaciones #preaut-cursos > div > div { min-width: 0; }
+        #view-preautorizaciones #preaut-code, #view-preautorizaciones #preaut-link { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
     </style>
 </head>
 <body class="h-screen flex overflow-hidden">
@@ -373,7 +399,7 @@
                     <p class="text-sm text-slate-300">Un acceso por DNI y varios cursos distintos. Los códigos se muestran una sola vez. Compartí el enlace únicamente con el titular del DNI autorizado.</p>
                     <form id="preaut-form" class="space-y-4">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div><label for="preaut-dni">DNI (sin puntos)</label><input id="preaut-dni" inputmode="numeric" pattern="[0-9]{6,9}" maxlength="9" required autocomplete="off"></div>
+                            <div><label for="preaut-dni">DNI (sin puntos)</label><input type="text" id="preaut-dni" inputmode="numeric" pattern="[0-9]{6,9}" maxlength="9" required autocomplete="off"></div>
                             <div><label for="preaut-dias">Validez del acceso (días)</label><input id="preaut-dias" type="number" min="1" max="90" value="30" required></div>
                         </div>
                         <p class="text-xs text-slate-400">Agregar cursos a un DNI existente invalida su código anterior. Los cursos ya utilizados se conservan.</p>
@@ -385,8 +411,8 @@
                     </form>
                     <div id="preaut-secret" hidden class="p-4 rounded-lg border border-amber-500/50 space-y-2">
                         <p class="text-amber-300 font-bold">Acceso generado · copiar ahora</p>
-                        <label for="preaut-code">Código individual</label><input id="preaut-code" readonly autocomplete="off">
-                        <label for="preaut-link">Enlace individual de inscripción</label><input id="preaut-link" readonly autocomplete="off">
+                        <label for="preaut-code">Código individual</label><input type="text" id="preaut-code" readonly autocomplete="off">
+                        <label for="preaut-link">Enlace individual de inscripción</label><input type="text" id="preaut-link" readonly autocomplete="off">
                         <button type="button" id="preaut-copy" class="px-3 py-2 border border-slate-500 rounded-lg text-white">Copiar enlace</button>
                         <button type="button" id="preaut-clear" class="px-3 py-2 text-slate-300">Ocultar código y enlace</button>
                     </div>
@@ -395,7 +421,7 @@
                     <h3 class="font-bold text-lg text-white">Autorizaciones del registro</h3>
                     <div class="flex flex-wrap gap-3 items-end">
                         <div><label for="preaut-filter">Estado</label><select id="preaut-filter"><option value="todos">Todos</option><option value="pendiente">Pendientes</option><option value="utilizada">Utilizadas</option><option value="vencida">Vencidas</option><option value="revocada">Revocadas</option></select></div>
-                        <div><label for="preaut-search">Buscar DNI exacto</label><input id="preaut-search" inputmode="numeric" maxlength="9" autocomplete="off"></div>
+                        <div><label for="preaut-search">Buscar DNI exacto</label><input type="text" id="preaut-search" inputmode="numeric" maxlength="9" autocomplete="off"></div>
                         <button type="button" id="preaut-refresh" class="px-4 py-2 border border-slate-500 rounded-lg text-white">Buscar / actualizar</button>
                     </div>
                     <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th class="p-3">DNI</th><th class="p-3">Cursos</th><th class="p-3">Estado / acceso</th><th class="p-3">Acciones</th></tr></thead><tbody id="preaut-list"></tbody></table></div>
@@ -1056,7 +1082,7 @@
                 if (el('cursos').children.length >= 30) return;
                 const row = document.createElement('div');
                 row.className = 'grid grid-cols-1 md:grid-cols-4 gap-2 items-end';
-                row.innerHTML = '<div><label>Nombre exacto del curso<input class="preaut-nombre" required maxlength="300" autocomplete="off"></label></div><div><label>Categoría<select class="preaut-cat"><option value="A1">A1 · Profesionales y Técnicos</option><option value="A2">A2 · Diplomaturas y Capacitaciones</option><option value="A3">A3 · Estudiantes</option><option value="A4">A4 · Formadores e Instructores</option></select></label></div><div><label>Vigencia<select class="preaut-meses"><option value="12">12 meses</option><option value="24">24 meses</option></select></label></div><button type="button" class="preaut-remove border border-slate-600 rounded-lg px-3 py-2">Quitar</button>';
+                row.innerHTML = '<div><label>Nombre exacto del curso<input type="text" class="preaut-nombre" required maxlength="300" autocomplete="off"></label></div><div><label>Categoría<select class="preaut-cat"><option value="A1">A1 · Profesionales y Técnicos</option><option value="A2">A2 · Diplomaturas y Capacitaciones</option><option value="A3">A3 · Estudiantes</option><option value="A4">A4 · Formadores e Instructores</option></select></label></div><div><label>Vigencia<select class="preaut-meses"><option value="12">12 meses</option><option value="24">24 meses</option></select></label></div><button type="button" class="preaut-remove border border-slate-600 rounded-lg px-3 py-2">Quitar</button>';
                 row.querySelector('button').onclick = () => { if (el('cursos').children.length > 1) row.remove(); };
                 el('cursos').append(row);
             }
