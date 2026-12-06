@@ -1,0 +1,24 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+const origins=new Set(["https://remaep.com","https://www.remaep.com"]);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const types=new Set(["page_view","section_view","cta_click","heartbeat"]);
+const sections=new Set(["inicio","institucional","verificacion","tracking","mapa","categorias","comite","portal-divulgacion","biblioteca","portafolio","inscripcion","convenios-b2b","aranceles","red-empresas","alianzas-estrategicas","auditoria","institutos"]);
+Deno.serve(async req=>{
+ const origin=req.headers.get("origin")||"";
+ if(!origins.has(origin)) return new Response(null,{status:403});
+ const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"content-type, apikey, authorization","Vary":"Origin","Cache-Control":"no-store"};
+ if(req.method==="OPTIONS") return new Response(null,{status:204,headers});
+ if(req.method!=="POST") return new Response(null,{status:405,headers});
+ try {
+ const reader=req.body?.getReader(); if(!reader) return new Response(null,{status:400,headers});
+ let size=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2048){await reader.cancel();return new Response(null,{status:413,headers});}chunks.push(value);}
+ const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+ const b=JSON.parse(new TextDecoder().decode(bytes));
+ if(!b||typeof b!=="object"||![b.visitor,b.session,b.event].every(x=>typeof x==="string"&&uuid.test(x))||!types.has(b.type)||!sections.has(b.section)) return new Response(null,{status:400,headers});
+ const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
+ const {data:t,error:e}=await db.from("saas_tenants").select("id").eq("slug","remaep").eq("activo",true).single();
+ if(e||!t)return new Response(null,{status:503,headers});
+ const {data,error}=await db.rpc("wl_analytics_ingest",{p_tenant:t.id,p_visitor:b.visitor,p_session:b.session,p_event:b.event,p_type:b.type,p_section:b.section,p_device:["mobile","desktop","tablet"].includes(b.device)?b.device:"unknown",p_source:["direct","search","social","referral","campaign"].includes(b.source)?b.source:"unknown"});
+ return new Response(null,{status:error?503:data?204:429,headers});
+ }catch{return new Response(null,{status:400,headers});}
+});
