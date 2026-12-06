@@ -287,6 +287,7 @@
                 <button onclick="showTab('tesis')" id="nav-tesis" class="sidebar-link w-full"><i data-lucide="microscope" class="w-4 h-4"></i> Auditoría Tesis</button>
 
                 <div class="px-2 py-2 text-[9px] font-bold text-wlSecondary uppercase tracking-widest mt-6">Red Judicial (B2B)</div>
+                <button onclick="showTab('preautorizaciones')" id="nav-preautorizaciones" class="sidebar-link w-full" style="display:none"><i data-lucide="clipboard-check" class="w-4 h-4"></i> Inscripciones preautorizadas</button>
                 <button onclick="showTab('convenios')" id="nav-convenios" class="sidebar-link w-full"><i data-lucide="scale" class="w-4 h-4"></i> Solicitudes de Entidades</button>
 
                 <div class="px-2 py-2 text-[9px] font-bold text-slate-500 uppercase tracking-widest mt-6">Sistema</div>
@@ -362,6 +363,45 @@
                 
                 <div class="flex justify-end">
                     <button onclick="descargarReporteExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3 rounded-xl flex items-center gap-2"><i data-lucide="download" class="w-5 h-5"></i> DESCARGAR REPORTE EXCEL</button>
+                </div>
+            </div>
+
+            <!-- INSCRIPCIONES PREAUTORIZADAS -->
+            <div id="view-preautorizaciones" class="tab-content space-y-6">
+                <div class="glass-card p-6 space-y-4">
+                    <h3 class="font-bold text-lg text-white">Nueva preautorización</h3>
+                    <p class="text-sm text-slate-300">Un acceso por DNI y varios cursos distintos. Los códigos se muestran una sola vez. La inscripción pública se habilitará en la entrega 1.3; no compartir aún los enlaces.</p>
+                    <form id="preaut-form" class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div><label for="preaut-dni">DNI (sin puntos)</label><input id="preaut-dni" inputmode="numeric" pattern="[0-9]{6,9}" maxlength="9" required autocomplete="off"></div>
+                            <div><label for="preaut-dias">Validez del acceso (días)</label><input id="preaut-dias" type="number" min="1" max="90" value="30" required></div>
+                        </div>
+                        <p class="text-xs text-slate-400">Agregar cursos a un DNI existente invalida su código anterior. Los cursos ya utilizados se conservan.</p>
+                        <div id="preaut-cursos" class="space-y-3"></div>
+                        <div class="flex flex-wrap gap-3">
+                            <button type="button" id="preaut-add" class="px-4 py-2 rounded-lg border border-slate-500 text-white">+ Agregar curso</button>
+                            <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 text-white font-bold">Autorizar y generar acceso</button>
+                        </div>
+                    </form>
+                    <div id="preaut-secret" hidden class="p-4 rounded-lg border border-amber-500/50 space-y-2">
+                        <p class="text-amber-300 font-bold">Acceso generado · copiar ahora</p>
+                        <label for="preaut-code">Código individual</label><input id="preaut-code" readonly autocomplete="off">
+                        <label for="preaut-link">Enlace previsto (no operativo hasta 1.3)</label><input id="preaut-link" readonly autocomplete="off">
+                        <button type="button" id="preaut-copy" class="px-3 py-2 border border-slate-500 rounded-lg text-white">Copiar enlace</button>
+                        <button type="button" id="preaut-clear" class="px-3 py-2 text-slate-300">Ocultar código y enlace</button>
+                    </div>
+                </div>
+                <div class="glass-card p-6 space-y-4">
+                    <h3 class="font-bold text-lg text-white">Autorizaciones del registro</h3>
+                    <div class="flex flex-wrap gap-3 items-end">
+                        <div><label for="preaut-filter">Estado</label><select id="preaut-filter"><option value="todos">Todos</option><option value="pendiente">Pendientes</option><option value="utilizada">Utilizadas</option><option value="vencida">Vencidas</option><option value="revocada">Revocadas</option></select></div>
+                        <div><label for="preaut-search">Buscar DNI exacto</label><input id="preaut-search" inputmode="numeric" maxlength="9" autocomplete="off"></div>
+                        <button type="button" id="preaut-refresh" class="px-4 py-2 border border-slate-500 rounded-lg text-white">Buscar / actualizar</button>
+                    </div>
+                    <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th class="p-3">DNI</th><th class="p-3">Cursos</th><th class="p-3">Estado / acceso</th><th class="p-3">Acciones</th></tr></thead><tbody id="preaut-list"></tbody></table></div>
+                    <div class="flex gap-3"><button id="preaut-prev" type="button" class="border rounded px-3 py-2">Anterior</button><span id="preaut-page" class="text-sm text-slate-300 self-center"></span><button id="preaut-next" type="button" class="border rounded px-3 py-2">Siguiente</button></div>
+                    <div id="preaut-audit" hidden class="space-y-2"><h4 class="font-bold">Historial de acciones</h4><div id="preaut-audit-list"></div></div>
+                    <p id="preaut-status" class="text-sm text-slate-300" role="status" aria-live="polite"></p>
                 </div>
             </div>
 
@@ -1004,6 +1044,99 @@
         let configGlobal = {};
         let suscriptoresCache = [];
 
+        // Inscripciones preautorizadas: server-authorized operations, no direct table writes.
+        const preaut = (() => {
+            const el = id => document.getElementById('preaut-' + id);
+            const allowed = () => !!adminUser && ['superadmin','director'].includes(adminUser.rol);
+            let offset = 0, busy = false, seq = 0;
+            function status(message) { el('status').textContent = message; }
+            function clear() { el('code').value = ''; el('link').value = ''; el('secret').hidden = true; }
+            function reset() { seq++; busy = false; clear(); el('list').replaceChildren(); el('audit-list').replaceChildren(); el('audit').hidden = true; el('form').reset(); el('cursos').replaceChildren(); el('search').value=''; el('filter').value='todos'; offset=0; status(''); addCourse(); }
+            function addCourse() {
+                if (el('cursos').children.length >= 30) return;
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-1 md:grid-cols-4 gap-2 items-end';
+                row.innerHTML = '<div><label>Nombre exacto del curso<input class="preaut-nombre" required maxlength="300" autocomplete="off"></label></div><div><label>Categoría<select class="preaut-cat"><option value="A1">A1 · Profesionales y Técnicos</option><option value="A2">A2 · Diplomaturas y Capacitaciones</option><option value="A3">A3 · Estudiantes</option><option value="A4">A4 · Formadores e Instructores</option></select></label></div><div><label>Vigencia<select class="preaut-meses"><option value="12">12 meses</option><option value="24">24 meses</option></select></label></div><button type="button" class="preaut-remove border border-slate-600 rounded-lg px-3 py-2">Quitar</button>';
+                row.querySelector('button').onclick = () => { if (el('cursos').children.length > 1) row.remove(); };
+                el('cursos').append(row);
+            }
+            async function rpc(op, payload = {}) {
+                if (!allowed() || !window.currentTenantId) throw new Error('Acceso denegado');
+                const {data,error} = await window.db.rpc('wl_preautorizaciones_admin',{p_tenant:window.currentTenantId,p_op:op,p_payload:payload});
+                if (error) throw error; return data;
+            }
+            function reveal(data) {
+                if (!data.codigo) return;
+                const link = new URL('index.html',location.href);
+                link.searchParams.set('tenant',window.tenantSlugActivo);
+                link.hash = 'preautorizacion=' + encodeURIComponent(data.codigo);
+                el('code').value = data.codigo; el('link').value = link.href; el('secret').hidden = false;
+            }
+            function cell(row, content) { const td=document.createElement('td'); td.className='p-3 align-top'; if(typeof content==='string') td.textContent=content; else td.append(content); row.append(td); }
+            function button(label, fn) { const b=document.createElement('button'); b.type='button'; b.className='border border-slate-500 rounded px-2 py-1 mr-2 mb-1 text-white'; b.textContent=label; b.onclick=fn; return b; }
+            function formatDate(value) { return new Date(value).toLocaleString('es-AR'); }
+            async function load() {
+                if(!allowed()) return;
+                const current=++seq;
+                el('audit').hidden=true; el('audit-list').replaceChildren(); status('Cargando autorizaciones…');
+                try {
+                    const dni=el('search').value.trim(); if(dni && !/^[0-9]{6,9}$/.test(dni)) throw new Error('DNI de búsqueda inválido');
+                    const data=await rpc('list',{estado:el('filter').value,dni,offset});
+                    if(current!==seq || !allowed()) return;
+                    const list=el('list'); list.replaceChildren();
+                    for(const item of data) {
+                        const tr=document.createElement('tr'); tr.className='border-b border-slate-700/50';
+                        cell(tr,item.dni);
+                        const courses=document.createElement('div');
+                        for(const c of item.cursos) { const line=document.createElement('div');line.textContent=c.curso+' · '+c.categoria+' · '+c.vigencia_meses+' meses'+(c.utilizado?' · utilizado':'');courses.append(line); }
+                        cell(tr,courses); cell(tr,item.estado+' · '+formatDate(item.vence_acceso));
+                        const actions=document.createElement('div');
+                        if(item.estado!=='utilizada') {
+                            if(item.estado!=='revocada') actions.append(button('Revocar',()=>mutate('revoke',item)));
+                            actions.append(button('Regenerar',()=>mutate('regenerate',item)));
+                        }
+                        actions.append(button('Historial',()=>audit(item)));cell(tr,actions);list.append(tr);
+                    }
+                    el('prev').disabled=offset===0;el('next').disabled=data.length<100;el('page').textContent='Página '+(offset/100+1);
+                    status(data.length?data.length+' autorizaciones en esta página.':'Sin autorizaciones para el filtro.');
+                } catch(e) { if(current===seq && allowed()) {el('list').replaceChildren();status(e.message || 'Error al consultar');} }
+            }
+            async function run(op,payload) {
+                if(busy || !allowed()) return false;
+                busy=true; clear(); status('Procesando…');
+                try {const data=await rpc(op,payload); if(!allowed())return false; reveal(data); await load(); status('Operación registrada correctamente.'); return true;}
+                catch(e){status(e.code==='23505'?'Curso duplicado para este DNI.':(e.message||'Error al guardar'));return false;}
+                finally{busy=false;}
+            }
+            async function mutate(op,item) {
+                if(!confirm(op==='revoke'?'¿Revocar el acceso de este DNI?':'¿Regenerar el código? El anterior dejará de funcionar.'))return;
+                const dias=Number(el('dias').value);
+                if(op==='regenerate' && (!Number.isInteger(dias)||dias<1||dias>90)){status('Validez de acceso: 1 a 90 días.');return;}
+                await run(op,{id:item.id,dias:op==='revoke'?30:dias});
+            }
+            async function audit(item) {
+                const current=seq;
+                try {const rows=await rpc('audit',{id:item.id});if(current!==seq||!allowed())return;const list=el('audit-list');list.replaceChildren();
+                    for(const a of rows){const line=document.createElement('p');line.textContent=formatDate(a.created_at)+' · '+a.accion+' · Usuario: '+a.actor_id;list.append(line);}
+                    el('audit').hidden=false;if(!rows.length)list.textContent='Sin acciones registradas.';
+                }catch(e){status(e.message||'Error de auditoría');}
+            }
+            function init() {
+                el('add').onclick=addCourse;el('clear').onclick=clear;
+                el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('link').value);status('Enlace copiado. No compartir hasta habilitar el formulario.');}catch(e){el('link').select();status('Copiá manualmente el enlace seleccionado.');}};
+                el('refresh').onclick=()=>{offset=0;load();};el('filter').onchange=()=>{offset=0;load();};
+                el('prev').onclick=()=>{offset=Math.max(0,offset-100);load();};el('next').onclick=()=>{offset+=100;load();};
+                el('form').onsubmit=async e=>{e.preventDefault();const dni=el('dni').value.trim(), dias=Number(el('dias').value);
+                    const cursos=[...el('cursos').children].map(r=>({curso:r.querySelector('.preaut-nombre').value.trim(),categoria:r.querySelector('.preaut-cat').value,vigencia_meses:Number(r.querySelector('.preaut-meses').value)}));
+                    if(cursos.some(c=>!c.curso)){status('Ingresá el nombre exacto de cada curso.');return;}
+                    if(!confirm('¿Autorizar '+cursos.length+' curso(s)? Si existe un código previo para este DNI será invalidado.'))return;
+                    if(await run('create',{dni,dias,cursos})){el('form').reset();el('cursos').replaceChildren();addCourse();}
+                }; reset();
+            }
+            init();return {allowed,load,reset,clear};
+        })();
+
+
         // ============================================================
         // 2. BOOTSTRAPPER SaaS — APLICAR LOGO Y HERO
         // ============================================================
@@ -1097,6 +1230,8 @@
             }
             
             adminUser = rolData;
+            preaut.reset();
+            document.getElementById('nav-preautorizaciones').style.display = preaut.allowed() ? 'flex' : 'none';
             document.getElementById('header-user-role').textContent = `${rolData.nombres || 'User'} (${rolData.rol})`;
             document.getElementById('login-screen').style.display = 'none';
 
@@ -1160,6 +1295,8 @@
         async function cerrarSesion(redirect = true) { 
             await window.db.auth.signOut(); 
             adminUser = null;
+            preaut.reset();
+            document.getElementById('nav-preautorizaciones').style.display = 'none';
             if (redirect) {
                 document.getElementById('login-email').value = '';
                 document.getElementById('login-password').value = '';
@@ -1186,6 +1323,8 @@
         // 5. NAVEGACIÓN Y DASHBOARD
         // ==========================================
         function showTab(id) {
+            if (id === 'preautorizaciones' && !preaut.allowed()) return;
+            if (id !== 'preautorizaciones') preaut.clear();
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
             
@@ -1194,7 +1333,8 @@
             
             const titles = { 
                 'dashboard':'Dashboard Estadístico', 
-                'solicitudes':'Bandeja de CRM', 
+                'solicitudes':'Bandeja de CRM',
+                'preautorizaciones':'Inscripciones preautorizadas', 
                 'auditoria':'Auditoría Comité', 
                 'padron':'Padrón Nacional', 
                 'aliados':'Gestión de Aliados', 
@@ -1218,6 +1358,7 @@
             
             if(id === 'dashboard') actualizarDashboard();
             if(id === 'solicitudes') cargarSolicitudes();
+            if(id === 'preautorizaciones') preaut.load();
             if(id === 'auditoria') cargarAuditoria();
             if(id === 'padron') cargarPadron();
             if(id === 'aliados') cargarAliadosPanel();
