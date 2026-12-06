@@ -42,3 +42,27 @@ html.wl-menu-open{overflow:hidden}
 .wl-compact-home .wl-home-detail>summary{min-height:48px}
 }
 @media(prefers-reduced-motion:reduce){.wl-compact-home #mobile-menu,.wl-compact-home #mobile-overlay{transition:none!important}.wl-compact-home [data-aos]{transition:none!important}}
+
+/* Institutional acquisition pilot, isolated to the resolved tenant. */
+.wl-b2b-pilot #seccion-convenios-b2b{padding:clamp(1.5rem,5vw,3.5rem) 1rem!important}
+.wl-b2b-portal,.wl-b2b-details{position:relative;z-index:1;max-width:76rem;margin:auto;color:#f8fafc}
+.wl-b2b-top{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:2rem;padding:clamp(1.2rem,4vw,2.8rem);border:1px solid #64748b;border-radius:1.5rem;background:#10243b}
+.wl-b2b-kicker{font-size:.76rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#e7d6a2;margin-bottom:.8rem}
+.wl-b2b-top h2{font-size:clamp(1.9rem,4vw,3.2rem);line-height:1.12;font-weight:800;letter-spacing:-.035em;margin-bottom:1rem}
+.wl-b2b-top h2 span{color:#e7d6a2}
+.wl-b2b-top p:not(.wl-b2b-kicker){color:#e2e8f0;line-height:1.6}
+.wl-b2b-top img,.wl-b2b-grid img{width:100%;height:auto;border-radius:1rem;display:block}
+.wl-b2b-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin:1.4rem 0}
+.wl-b2b-actions a,.wl-b2b-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:.8rem 1.15rem;border-radius:.7rem;font-weight:700;font-size:.95rem;text-align:center;text-decoration:none}
+.wl-b2b-primary{background:#e7d6a2;color:#10243b}.wl-b2b-primary:hover{background:#f4e7bc}
+.wl-b2b-secondary{border:1px solid #a9b9cb;color:#f8fafc;background:transparent}
+.wl-b2b-actions :focus-visible,.wl-b2b-details summary:focus-visible{outline:3px solid #f8fafc;outline-offset:4px}
+.wl-b2b-note{font-size:.78rem;color:#cbd5e1;margin:.8rem 0;line-height:1.5}
+.wl-b2b-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:1.25rem}
+.wl-b2b-grid article{padding:1rem;border:1px solid #475569;border-radius:1rem;background:#13263b}
+.wl-b2b-grid h3{font-size:1.12rem;font-weight:700;margin:.8rem 0 .4rem;color:#fff}
+.wl-b2b-grid p{font-size:.9rem;line-height:1.55;color:#dbe5ef}
+.wl-b2b-details{margin:1.5rem auto 0;border:1px solid #64748b;border-radius:1rem;scroll-margin-top:100px}
+.wl-b2b-details>summary{padding:1.15rem;min-height:48px;font-weight:700;cursor:pointer}
+.wl-b2b-details[open]>summary{border-bottom:1px solid #64748b}
+@media(max-width:760px){.wl-b2b-top{grid-template-columns:1fr;gap:1rem}.wl-b2b-grid{grid-template-columns:1fr}.wl-b2b-actions>*{flex:1 1 100%}.wl-b2b-top>img{max-width:480px;margin:auto}}
