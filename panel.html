@@ -396,25 +396,25 @@
             <div id="view-preautorizaciones" class="tab-content space-y-6">
                 <div class="glass-card p-6 space-y-4">
                     <h3 class="font-bold text-lg text-white">Nueva preautorización</h3>
-                    <p class="text-sm text-slate-300">Un acceso por DNI y varios cursos distintos. Los códigos se muestran una sola vez. Compartí el enlace únicamente con el titular del DNI autorizado.</p>
+                    <p class="text-sm text-slate-300">Autorizá DNI y asigná los cursos. El enlace general del registro es el mismo para todos los solicitantes.</p>
                     <form id="preaut-form" class="space-y-4">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div><label for="preaut-dni">DNI (sin puntos)</label><input type="text" id="preaut-dni" inputmode="numeric" pattern="[0-9]{6,9}" maxlength="9" required autocomplete="off"></div>
                             <div><label for="preaut-dias">Validez del acceso (días)</label><input id="preaut-dias" type="number" min="1" max="90" value="30" required></div>
                         </div>
-                        <p class="text-xs text-slate-400">Agregar cursos a un DNI existente invalida su código anterior. Los cursos ya utilizados se conservan.</p>
+                        <p class="text-xs text-slate-400">Agregar cursos a un DNI existente actualiza la autorización. Los cursos ya utilizados se conservan.</p>
                         <div id="preaut-cursos" class="space-y-3"></div>
                         <div class="flex flex-wrap gap-3">
                             <button type="button" id="preaut-add" class="px-4 py-2 rounded-lg border border-slate-500 text-white">+ Agregar curso</button>
-                            <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 text-white font-bold">Autorizar y generar acceso</button>
+                            <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 text-white font-bold">Guardar autorización</button>
                         </div>
                     </form>
-                    <div id="preaut-secret" hidden class="p-4 rounded-lg border border-amber-500/50 space-y-2">
-                        <p class="text-amber-300 font-bold">Acceso generado · copiar ahora</p>
-                        <label for="preaut-code">Código individual</label><input type="text" id="preaut-code" readonly autocomplete="off">
-                        <label for="preaut-link">Enlace individual de inscripción</label><input type="text" id="preaut-link" readonly autocomplete="off">
-                        <button type="button" id="preaut-copy" class="px-3 py-2 border border-slate-500 rounded-lg text-white">Copiar enlace</button>
-                        <button type="button" id="preaut-clear" class="px-3 py-2 text-slate-300">Ocultar código y enlace</button>
+                    <div id="preaut-secret" class="p-4 rounded-lg border border-emerald-500/50 space-y-2">
+                        <p class="text-emerald-300 font-bold">Enlace general del registro</p>
+                        <p class="text-sm text-slate-300">Compartí este mismo enlace con todos los interesados. Cada persona ingresará su DNI.</p>
+                        <label for="preaut-link">Inscripciones preautorizadas</label><input type="text" id="preaut-link" readonly autocomplete="off">
+                        <button type="button" id="preaut-copy" class="px-4 py-2 bg-emerald-700 rounded-lg text-white font-bold">Copiar enlace general de inscripción</button>
+                        <button type="button" id="preaut-open" class="px-4 py-2 border border-slate-500 rounded-lg text-white">Abrir portal público</button>
                     </div>
                 </div>
                 <div class="glass-card p-6 space-y-4">
@@ -1076,7 +1076,7 @@
             const allowed = () => !!adminUser && ['superadmin','director'].includes(adminUser.rol);
             let offset = 0, busy = false, seq = 0;
             function status(message) { el('status').textContent = message; }
-            function clear() { el('code').value = ''; el('link').value = ''; el('secret').hidden = true; }
+            function clear() { el('link').value = ''; }
             function reset() { seq++; busy = false; clear(); el('list').replaceChildren(); el('audit-list').replaceChildren(); el('audit').hidden = true; el('form').reset(); el('cursos').replaceChildren(); el('search').value=''; el('filter').value='todos'; offset=0; status(''); addCourse(); }
             function addCourse() {
                 if (el('cursos').children.length >= 30) return;
@@ -1091,18 +1091,20 @@
                 const {data,error} = await window.db.rpc('wl_preautorizaciones_admin',{p_tenant:window.currentTenantId,p_op:op,p_payload:payload});
                 if (error) throw error; return data;
             }
-            function reveal(data) {
-                if (!data.codigo) return;
-                const link = new URL('index.html',location.href);
+            function generalLink() {
+                if(!allowed()||!window.tenantSlugActivo)return '';
+                const link=new URL('index.html',location.href);
                 link.searchParams.set('tenant',window.tenantSlugActivo);
-                link.hash = 'preautorizacion=' + encodeURIComponent(data.codigo);
-                el('code').value = data.codigo; el('link').value = link.href; el('secret').hidden = false;
+                link.searchParams.set('preautorizadas','1');
+                el('link').value=link.href;
+                return link.href;
             }
             function cell(row, content) { const td=document.createElement('td'); td.className='p-3 align-top'; if(typeof content==='string') td.textContent=content; else td.append(content); row.append(td); }
             function button(label, fn) { const b=document.createElement('button'); b.type='button'; b.className='border border-slate-500 rounded px-2 py-1 mr-2 mb-1 text-white'; b.textContent=label; b.onclick=fn; return b; }
             function formatDate(value) { return new Date(value).toLocaleString('es-AR'); }
             async function load() {
                 if(!allowed()) return;
+                generalLink();
                 const current=++seq;
                 el('audit').hidden=true; el('audit-list').replaceChildren(); status('Cargando autorizaciones…');
                 try {
@@ -1119,7 +1121,7 @@
                         const actions=document.createElement('div');
                         if(item.estado!=='utilizada') {
                             if(item.estado!=='revocada') actions.append(button('Revocar',()=>mutate('revoke',item)));
-                            actions.append(button('Regenerar',()=>mutate('regenerate',item)));
+                            actions.append(button('Renovar acceso',()=>mutate('regenerate',item)));
                         }
                         actions.append(button('Historial',()=>audit(item)));cell(tr,actions);list.append(tr);
                     }
@@ -1129,13 +1131,13 @@
             }
             async function run(op,payload) {
                 if(busy || !allowed()) return false;
-                busy=true; clear(); status('Procesando…');
-                try {const data=await rpc(op,payload); if(!allowed())return false; reveal(data); await load(); status('Operación registrada correctamente.'); return true;}
+                busy=true; status('Procesando…');
+                try {await rpc(op,payload); if(!allowed())return false; await load(); status('Operación registrada correctamente.'); return true;}
                 catch(e){status(e.code==='23505'?'Curso duplicado para este DNI.':(e.message||'Error al guardar'));return false;}
                 finally{busy=false;}
             }
             async function mutate(op,item) {
-                if(!confirm(op==='revoke'?'¿Revocar el acceso de este DNI?':'¿Regenerar el código? El anterior dejará de funcionar.'))return;
+                if(!confirm(op==='revoke'?'¿Revocar el acceso de este DNI?':'¿Renovar el acceso de este DNI? Las sesiones anteriores se invalidarán.'))return;
                 const dias=Number(el('dias').value);
                 if(op==='regenerate' && (!Number.isInteger(dias)||dias<1||dias>90)){status('Validez de acceso: 1 a 90 días.');return;}
                 await run(op,{id:item.id,dias:op==='revoke'?30:dias});
@@ -1148,14 +1150,14 @@
                 }catch(e){status(e.message||'Error de auditoría');}
             }
             function init() {
-                el('add').onclick=addCourse;el('clear').onclick=clear;
-                el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('link').value);status('Enlace copiado. Compartilo únicamente con el titular autorizado.');}catch(e){el('link').select();status('Copiá manualmente el enlace seleccionado.');}};
+                el('add').onclick=addCourse;el('open').onclick=()=>{const url=generalLink();if(url)window.open(url,'_blank','noopener,noreferrer');};
+                el('copy').onclick=async()=>{const url=generalLink();if(!url)return;try{await navigator.clipboard.writeText(url);status('Enlace general copiado. Podés compartirlo con todos los interesados.');}catch(e){el('link').select();status('Copiá manualmente el enlace seleccionado.');}};
                 el('refresh').onclick=()=>{offset=0;load();};el('filter').onchange=()=>{offset=0;load();};
                 el('prev').onclick=()=>{offset=Math.max(0,offset-100);load();};el('next').onclick=()=>{offset+=100;load();};
                 el('form').onsubmit=async e=>{e.preventDefault();const dni=el('dni').value.trim(), dias=Number(el('dias').value);
                     const cursos=[...el('cursos').children].map(r=>({curso:r.querySelector('.preaut-nombre').value.trim(),categoria:r.querySelector('.preaut-cat').value,vigencia_meses:Number(r.querySelector('.preaut-meses').value)}));
                     if(cursos.some(c=>!c.curso)){status('Ingresá el nombre exacto de cada curso.');return;}
-                    if(!confirm('¿Autorizar '+cursos.length+' curso(s)? Si existe un código previo para este DNI será invalidado.'))return;
+                    if(!confirm('¿Autorizar '+cursos.length+' curso(s)? Si existe una autorización previa para este DNI, se actualizará.'))return;
                     if(await run('create',{dni,dias,cursos})){el('form').reset();el('cursos').replaceChildren();addCourse();}
                 }; reset();
             }
