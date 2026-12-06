@@ -25,3 +25,20 @@
 .wl-service-nav a[aria-current="page"]{background:#172033;border-color:#172033;color:#fff}
 .wl-service-nav a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
 @media(max-width:480px){.wl-service-nav{gap:.35rem;padding:.5rem .75rem}.wl-service-nav a{flex:1 1 auto;padding:.4rem .55rem;font-size:.8rem}}
+
+/* Mobile accessibility and grouped navigation. */
+html.wl-menu-open{overflow:hidden}
+.wl-compact-home #mobile-menu{height:100dvh;overscroll-behavior:contain;padding:72px 20px 24px;gap:12px}
+.wl-compact-home #mobile-menu .wl-mobile-group{border:1px solid #ffffff40;border-radius:12px;padding:0 12px;color:white}
+.wl-mobile-group>summary{cursor:pointer;min-height:48px;padding:14px 0;font-weight:700;line-height:1.3}
+.wl-mobile-group>button,.wl-mobile-group>a{width:100%;min-height:44px;padding:10px 4px;font-size:13px;letter-spacing:.025em;line-height:1.4}
+.wl-mobile-group>summary:focus-visible{outline:3px solid white;outline-offset:2px}
+.wl-compact-home #navbar button[aria-controls="mobile-menu"]{min-width:44px;min-height:44px}
+@media(max-width:767px){
+.wl-compact-home #seccion-inicio>header{padding-block:1.25rem!important}
+.wl-compact-home #seccion-inicio>header .lg\:col-span-5{margin-top:0}
+.wl-compact-home .wl-home-access{gap:.75rem}
+.wl-compact-home .wl-home-card{min-height:132px}
+.wl-compact-home .wl-home-detail>summary{min-height:48px}
+}
+@media(prefers-reduced-motion:reduce){.wl-compact-home #mobile-menu,.wl-compact-home #mobile-overlay{transition:none!important}.wl-compact-home [data-aos]{transition:none!important}}
