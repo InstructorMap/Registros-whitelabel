@@ -1933,6 +1933,11 @@
                                         <span class="text-xs font-bold text-red-800 leading-relaxed">DECLARACIÓN JURADA: Declaro bajo juramento que los datos ingresados y la documentación adjunta son copias fieles de sus originales. Comprendo que la falsificación constituye un delito penal conforme a los Arts. 292 y 296 del Código Penal Argentino.</span>
                                     </label>
                                 </div>
+                                <div id="wl-preaut-upload-progress" hidden class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-slate-800" aria-live="polite">
+                                    <p id="wl-preaut-upload-message" class="font-bold text-sm"></p>
+                                    <progress id="wl-preaut-upload-bar" class="w-full h-3" value="0" max="1"></progress>
+                                    <p id="wl-preaut-upload-help" class="text-xs text-slate-600"></p>
+                                </div>
                                 <div class="flex justify-between items-center pt-6 border-t border-slate-100">
                                     <button type="button" onclick="siguientePaso(2)" class="text-slate-500 font-bold px-4 py-2 hover:bg-slate-100 rounded-lg transition">&larr; Volver</button>
                                     <button type="submit" id="btn-submit-tramite" class="bg-wlSecondary text-wlPrimary hover:bg-yellow-500 font-black uppercase tracking-widest text-sm px-8 py-4 rounded-xl shadow-xl transition-all flex items-center gap-2"><i data-lucide="send" class="w-5 h-5"></i> Enviar Expediente Completo</button>
@@ -2119,37 +2124,117 @@
                     message('Inscripción preautorizada · '+auth.cursos.length+' matrícula(s) · Sin pago adicional',auth.cursos);
                 }catch(e){auth=null;message('El enlace no es válido, fue revocado, venció o no corresponde a este registro. Solicitá un nuevo acceso al administrador.');}
             }
-            async function upload(file,slot,scope=auth?.upload_scope) {
-                if(!file||file.size>15*1024*1024)throw new Error('Adjuntá archivos válidos de hasta 15 MB.');
-                const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/heic':'heic','image/heif':'heif','application/pdf':'pdf'};
-                const ext=types[file.type];if(!ext||(slot==='foto'&&ext==='pdf'))throw new Error('Formato no admitido: usá imágenes o PDF.');
+            const uploadedFiles=new Map();
+            const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+            const fileTypes={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/heic':'heic','image/heif':'heif','application/pdf':'pdf'};
+            function fileType(file,slot){
+                if(!file||!file.size)throw new Error('Seleccioná todos los documentos requeridos.');
+                if(file.size>15*1024*1024)throw new Error('Cada archivo debe pesar hasta 15 MB.');
+                let type=String(file.type||'').toLowerCase();
+                if(!type||type==='application/octet-stream'){
+                    const ext=String(file.name||'').split('.').pop().toLowerCase();
+                    type=Object.keys(fileTypes).find(k=>fileTypes[k]===ext||(ext==='jpeg'&&k==='image/jpeg'))||'';
+                }
+                if(!fileTypes[type]||(slot==='foto'&&type==='application/pdf'))throw new Error('Formato no admitido. Usá imágenes o PDF.');
+                return type;
+            }
+            function progress(msg,value,total,help=''){
+                const box=el('wl-preaut-upload-progress');box.hidden=false;
+                el('wl-preaut-upload-message').textContent=msg;
+                const bar=el('wl-preaut-upload-bar');bar.max=Math.max(1,total);bar.value=Math.min(value,total);
+                el('wl-preaut-upload-help').textContent=help;
+            }
+            function transient(error){
+                const status=Number(error?.statusCode||error?.status||0);
+                const msg=String(error?.message||error||'');
+                return error instanceof TypeError || /failed to fetch|network|load failed|timeout|timed out|abort|connection|fetch error/i.test(msg)||[408,425,429,500,502,503,504].includes(status);
+            }
+            function duplicate(error){
+                return Number(error?.statusCode||error?.status)===409||/already exists|duplicate|resource exists/i.test(String(error?.message||''));
+            }
+            async function prepareFile(file,type){
+                // Read the Android document provider once, before initiating a network request.
+                const original=new Blob([await file.arrayBuffer()],{type});
+                if(type!=='image/jpeg'||original.size<=2*1024*1024)return {body:original,type};
+                // Bound large camera photos while preserving legibility; PDF/PNG originals remain intact.
+                let bitmap;
+                try {
+                    if(typeof createImageBitmap!=='function')return {body:original,type};
+                    bitmap=await createImageBitmap(original);
+                    const scale=Math.min(1,3000/Math.max(bitmap.width,bitmap.height));
+                    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+                    const ctx=canvas.getContext('2d');if(!ctx)return {body:original,type};
+                    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+                    const reduced=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.92));
+                    canvas.width=0;canvas.height=0;
+                    if(reduced&&reduced.size>0&&reduced.size<original.size)return {body:reduced,type:'image/jpeg'};
+                }catch(e){}finally{bitmap?.close();}
+                return {body:original,type};
+            }
+            async function upload(file,slot,scope=auth?.upload_scope,onRetry=()=>{}){
+                const type=fileType(file,slot);
                 if(!scope)throw new Error('Acceso de carga inválido');
-                const path=window.currentTenantId+'/'+scope+'/'+slot+'-'+crypto.randomUUID()+'.'+ext;
-                const {error}=await window.db.storage.from('wl-preaut-docs').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'0'});
-                if(error)throw error;return path;
+                const key=scope+'/'+slot;
+                let entry=uploadedFiles.get(key);
+                if(!entry||entry.file!==file){
+                    const path=window.currentTenantId+'/'+scope+'/'+slot+'-'+crypto.randomUUID()+'.'+fileTypes[type];
+                    entry={file,path,done:false,attempted:false};uploadedFiles.set(key,entry);
+                }
+                if(entry.done)return entry.path;
+                const prepared=await prepareFile(file,type);
+                let last;
+                for(let attempt=0;attempt<4;attempt++){
+                    if(attempt>0){onRetry(attempt);await delay(Math.min(8000,1000*2**attempt));}
+                    const prior=entry.attempted;entry.attempted=true;
+                    try {
+                        const {error}=await window.db.storage.from('wl-preaut-docs').upload(entry.path,prepared.body,{upsert:false,contentType:prepared.type,cacheControl:'0'});
+                        if(error){if(prior&&duplicate(error)){entry.done=true;return entry.path;}throw error;}
+                        entry.done=true;return entry.path;
+                    }catch(error){last=error;if(!transient(error))throw error;}
+                }
+                throw last||new Error('No se pudo cargar el archivo.');
             }
             async function submit(event) {
                 event.preventDefault();if(trackingMode||submitting||!auth||!cantidad())return;
                 const form=el('form-inscripcion');if(!form.checkValidity()){form.reportValidity();return;}
                 const btn=el('btn-submit-tramite'), old=btn.innerHTML;
                 submitting=true;btn.disabled=true;btn.textContent='Enviando documentación…';
+                let stage='Verificación de autorización', done=0,total=1;
+                const locked=[...form.querySelectorAll('input,select,textarea,button')].filter(x=>!x.disabled&&x!==btn);
+                // Prevent changing selections while uploads are in flight; preserve form values.
+                locked.forEach(x=>x.disabled=true);
                 try {
+                    progress(stage,0,1,'Comprobando el acceso antes de enviar.');
                     const live=await rpc('inspect');
                     if(!(generalMode?live.cantidad:live.cursos.length)||live.upload_scope!==auth.upload_scope)throw new Error('El acceso cambió o ya fue utilizado. Volvé a abrir el enlace.');
                     const diplomas=Array.from(el('file-diplomas').files);
                     if(diplomas.length<1||diplomas.length>30)throw new Error('Adjuntá de 1 a 30 títulos o certificados.');
-                    const [foto,frente,dorso]=await Promise.all([upload(el('file-foto').files[0],'foto'),upload(el('file-dni-frente').files[0],'frente'),upload(el('file-dni-dorso').files[0],'dorso')]);
-                    const docs=[];for(let i=0;i<diplomas.length;i++)docs.push(await upload(diplomas[i],'diploma-'+(i+1)));
+                    const files=[{file:el('file-foto').files[0],slot:'foto',label:'Foto de perfil'},{file:el('file-dni-frente').files[0],slot:'frente',label:'DNI frente'},{file:el('file-dni-dorso').files[0],slot:'dorso',label:'DNI dorso'},...diplomas.map((file,i)=>({file,slot:'diploma-'+(i+1),label:'Título o certificado '+(i+1)}))];
+                    total=files.length;
+                    for(const item of files){stage=item.label;fileType(item.file,item.slot);}
+                    const paths=[];
+                    for(const item of files){
+                        stage=item.label;
+                        progress('Enviando '+stage+' ('+(done+1)+'/'+total+')',done,total,'No cierres esta pestaña.');
+                        paths.push(await upload(item.file,item.slot,auth.upload_scope,attempt=>progress('Reintentando '+stage+' ('+attempt+'/3)',done,total,'La conexión se interrumpió. Conservamos los archivos ya enviados.')));
+                        done++;progress(stage+' recibido',done,total,'Documento registrado en el almacenamiento privado.');
+                    }
+                    const [foto,frente,dorso,...docs]=paths;
                     const value=id=>el(id).value.trim();
                     const payload={nombres:value('ins-nombres'),apellidos:value('ins-apellidos'),email:value('ins-email'),telefono:value('ins-tel'),provincia_laboral:value('ins-prov'),grupo_sanguineo:value('ins-grupo-sanguineo'),como_nos_conocio:value('ins-como-nos-conocio'),entidad_referente:value('ins-entidad-referente'),figurar_directorio:el('ins-directorio').checked,terminos_aceptados:el('ins-ddjj').checked,foto,frente,dorso,diplomas:docs};
                     if(generalMode)payload.cantidad_confirmada=cantidad();
+                    stage='Registro del expediente';progress(stage,done,total,'Confirmando el trámite con el registro.');
                     const result=await rpc('submit',payload);
-                    form.reset();form.style.display='none';auth.cursos=[];auth.cantidad=0;
+                    uploadedFiles.clear();form.reset();form.style.display='none';auth.cursos=[];auth.cantidad=0;
                     message('¡Inscripción enviada! '+result.cantidad+' expediente(s) pendientes de revisión. No se realizó ningún cobro.');
                     if(result.seguimiento)receipt(result.seguimiento);
                     window.scrollTo({top:0,behavior:'smooth'});
-                }catch(e){alert('No se pudo enviar: '+(e.message||'Volvé a intentar.'));}
-                finally{submitting=false;btn.disabled=false;btn.innerHTML=old;lucide.createIcons();}
+                }catch(e){
+                    const hint=transient(e)?'La conexión se interrumpió. Presioná Enviar Expediente Completo otra vez sin cerrar la página; no repetiremos las cargas confirmadas.':String(e?.message||'Revisá los archivos e intentá nuevamente.');
+                    progress('No se completó: '+stage,done,total,hint);
+                    el('wl-preaut-upload-progress').scrollIntoView({behavior:'smooth',block:'center'});
+                }
+                finally{locked.forEach(x=>x.disabled=false);submitting=false;btn.disabled=false;btn.innerHTML=old;lucide.createIcons();}
             }
             return {mode,init,submit};
         })();
