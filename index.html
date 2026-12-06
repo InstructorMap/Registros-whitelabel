@@ -1790,6 +1790,7 @@
                             <div class="step-line" id="line-2"></div>
                             <div class="step-dot" id="dot-3">3</div>
                         </div>
+                        <div id="wl-preaut-status" class="hidden mb-6 bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-slate-800" role="status" aria-live="polite"><p id="wl-preaut-msg" class="font-bold"></p><div id="wl-preaut-courses" class="mt-2 space-y-1 text-sm"></div></div>
                         <form id="form-inscripcion" onsubmit="enviarInscripcion(event)">
                             <div id="step-1" class="form-step active space-y-6">
                                 <div id="promo-b2c-banner" class="hidden"></div>
@@ -2011,6 +2012,89 @@
         window.__categoriaInscripcion = '';
         window.__cantidadCarnets = 1;
 
+        // Special registration uses the same personal-data and documentation form.
+        const wlPreaut = (() => {
+            const hash = new URLSearchParams(location.hash.slice(1));
+            const mode = hash.has('preautorizacion');
+            const token = hash.get('preautorizacion') || '';
+            if (mode) history.replaceState(null, '', location.pathname + location.search);
+            const el = id => document.getElementById(id);
+            let auth = null, submitting = false;
+            const categories = {A1:'Profesionales y Técnicos',A2:'Diplomaturas y Capacitaciones',A3:'Estudiantes',A4:'Formadores e Instructores'};
+            function message(msg, rows = []) {
+                el('wl-preaut-status').classList.remove('hidden');
+                el('wl-preaut-msg').textContent=msg;
+                const list=el('wl-preaut-courses'); list.replaceChildren();
+                rows.forEach(c=>{const p=document.createElement('p');p.textContent=c.curso+' · '+c.categoria+' '+(categories[c.categoria]||'')+' · '+c.vigencia_meses+' meses'+(c.estado?' · '+c.estado:'');list.append(p);});
+            }
+            async function rpc(op,payload={}) {
+                const {data,error}=await window.db.rpc('wl_preautorizaciones_inscripcion',{p_tenant:window.currentTenantId,p_codigo:token,p_op:op,p_payload:payload});
+                if(error)throw error; return data;
+            }
+            function hide(node) { if(node)node.classList.add('hidden'); }
+            function lock() {
+                const first=auth.cursos[0];
+                el('ins-dni').type='text';el('ins-dni').value=auth.dni;el('ins-dni').readOnly=true;
+                el('ins-profesion').value=first.curso;el('ins-profesion').readOnly=true;
+                el('ins-categoria').replaceChildren(new Option(first.categoria+' · '+categories[first.categoria],first.categoria));el('ins-categoria').disabled=true;
+                el('ins-cantidad-carnets').replaceChildren(new Option(String(auth.cursos.length),String(auth.cursos.length)));el('ins-cantidad-carnets').disabled=true;
+                window.__cantidadCarnets=auth.cursos.length;
+                hide(el('ins-profesion').parentElement);hide(el('ins-categoria').parentElement);
+                el('ins-especialidades').disabled=true;hide(el('ins-especialidades').parentElement);
+                hide(el('display-precio-final').closest('.bg-slate-50'));
+                el('file-pago').required=false;el('file-pago').disabled=true;hide(el('file-pago').parentElement);
+                el('step-3').querySelector('h3').textContent='Documentación';
+                el('step-2').querySelector('h3').textContent='Cursos autorizados y directorio';
+                el('step-3').querySelector('.form-label').textContent='Subida de archivos respaldatorios';
+                el('form-inscripcion').style.display='';
+            }
+            async function init() {
+                if(!mode)return;
+                switchSection('seccion-inscripcion');
+                el('form-inscripcion').style.display='none';
+                message('Validando acceso preautorizado…');
+                try {
+                    if(!/^[a-f0-9]{64}$/.test(token))throw new Error('Código inválido');
+                    auth=await rpc('inspect');
+                    if(!auth.cursos.length){message('Inscripción ya enviada. Estado de tus expedientes:',auth.enviadas);return;}
+                    lock();
+                    message('Inscripción preautorizada · '+auth.cursos.length+' matrícula(s) · Sin pago adicional',auth.cursos);
+                }catch(e){auth=null;message('El enlace no es válido, fue revocado, venció o no corresponde a este registro. Solicitá un nuevo acceso al administrador.');}
+            }
+            async function upload(file,slot) {
+                if(!file||file.size>15*1024*1024)throw new Error('Adjuntá archivos válidos de hasta 15 MB.');
+                const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/heic':'heic','image/heif':'heif','application/pdf':'pdf'};
+                const ext=types[file.type];if(!ext||(slot==='foto'&&ext==='pdf'))throw new Error('Formato no admitido: usá imágenes o PDF.');
+                const path=window.currentTenantId+'/'+auth.upload_scope+'/'+slot+'-'+crypto.randomUUID()+'.'+ext;
+                const {error}=await window.db.storage.from('wl-preaut-docs').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'0'});
+                if(error)throw error;return path;
+            }
+            async function submit(event) {
+                event.preventDefault();if(submitting||!auth||!auth.cursos.length)return;
+                const form=el('form-inscripcion');if(!form.checkValidity()){form.reportValidity();return;}
+                const btn=el('btn-submit-tramite'), old=btn.innerHTML;
+                submitting=true;btn.disabled=true;btn.textContent='Enviando documentación…';
+                try {
+                    const live=await rpc('inspect');
+                    if(!live.cursos.length||live.upload_scope!==auth.upload_scope)throw new Error('El acceso cambió o ya fue utilizado. Volvé a abrir el enlace.');
+                    const diplomas=Array.from(el('file-diplomas').files);
+                    if(diplomas.length<1||diplomas.length>30)throw new Error('Adjuntá de 1 a 30 títulos o certificados.');
+                    const [foto,frente,dorso]=await Promise.all([upload(el('file-foto').files[0],'foto'),upload(el('file-dni-frente').files[0],'frente'),upload(el('file-dni-dorso').files[0],'dorso')]);
+                    const docs=[];for(let i=0;i<diplomas.length;i++)docs.push(await upload(diplomas[i],'diploma-'+(i+1)));
+                    const value=id=>el(id).value.trim();
+                    const payload={nombres:value('ins-nombres'),apellidos:value('ins-apellidos'),email:value('ins-email'),telefono:value('ins-tel'),provincia_laboral:value('ins-prov'),grupo_sanguineo:value('ins-grupo-sanguineo'),como_nos_conocio:value('ins-como-nos-conocio'),entidad_referente:value('ins-entidad-referente'),figurar_directorio:el('ins-directorio').checked,terminos_aceptados:el('ins-ddjj').checked,foto,frente,dorso,diplomas:docs};
+                    const result=await rpc('submit',payload);
+                    form.reset();form.style.display='none';auth.cursos=[];
+                    message('¡Inscripción enviada! '+result.cantidad+' expediente(s) pendientes de revisión. No se realizó ningún cobro.');
+                    try{const state=await rpc('inspect');message('¡Inscripción enviada! Estado de tus expedientes:',state.enviadas);}catch(e){}
+                    window.scrollTo({top:0,behavior:'smooth'});
+                }catch(e){alert('No se pudo enviar: '+(e.message||'Volvé a intentar.'));}
+                finally{submitting=false;btn.disabled=false;btn.innerHTML=old;lucide.createIcons();}
+            }
+            return {mode,init,submit};
+        })();
+
+
         // Constantes de negocio
         const DESCUENTO_MULTI_CARNET = 0.20;   // 2º carnet en adelante = 20% off
         const DESCUENTO_B2C_DEFAULT = 0.20;     // promo aliado
@@ -2039,6 +2123,7 @@
         };
 
         window.addEventListener('DOMContentLoaded', async () => {
+            if (wlPreaut.mode) document.getElementById('form-inscripcion').style.display='none';
             await window.initTenant();
             try { await cargarTextosPublicos(); } catch(e) { console.warn(e); }
             try { await cargarEcosistemaPublico(); } catch(e) { console.warn(e); }
@@ -2056,7 +2141,8 @@
             try { initMap(); } catch(e) { console.warn(e); }
             try { await cargarContadorMatriculados(); } catch(e) { console.warn(e); }
             try { await registrarVisitaSitio(); } catch(e) { console.warn(e); }
-            try { await verificarPromoHashB2C(); } catch(e) { console.warn(e); }
+            if (wlPreaut.mode) await wlPreaut.init();
+            else try { await verificarPromoHashB2C(); } catch(e) { console.warn(e); }
         });
 
         // Categorías por tenant: el panel de administración es la fuente de verdad.
@@ -3108,6 +3194,7 @@
         };
 
         window.detectarCategoriaInteligente = function() {
+            if (wlPreaut.mode) return;
             const input = document.getElementById('ins-profesion');
             const select = document.getElementById('ins-categoria');
             if (!input || !select) return;
@@ -3141,6 +3228,7 @@
            actualizarLinkYPrecio() — Cálculo multi-carnet + B2C
            ====================================================================== */
         window.actualizarLinkYPrecio = function() {
+            if (wlPreaut.mode) return;
             const select = document.getElementById('ins-categoria');
             const selectCant = document.getElementById('ins-cantidad-carnets');
             const display = document.getElementById('display-precio-final');
@@ -3342,6 +3430,7 @@
         }
 
         window.enviarInscripcion = async function(event) {
+            if (wlPreaut.mode) return wlPreaut.submit(event);
             event.preventDefault();
             if (!document.getElementById('ins-ddjj').checked) {
                 alert("Debe aceptar la Declaración Jurada para continuar.");
