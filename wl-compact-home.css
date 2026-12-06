@@ -18,3 +18,10 @@
 @media(max-width:900px){.wl-home-access{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.wl-home-access{gap:.6rem;padding:1rem .75rem}.wl-home-card{min-height:140px;padding:.9rem}.wl-home-card strong{font-size:1rem}.wl-home-card span{font-size:.8rem}.wl-home-resources{padding-inline:.75rem}}
 @media(prefers-reduced-motion:reduce){.wl-home-card{transition:none}}
+
+/* Shared service navigation, independent of the legacy main menu. */
+.wl-service-nav{display:flex;flex-wrap:wrap;gap:.4rem .6rem;max-width:80rem;margin:0 auto;padding:.75rem 1rem;background:#fff;color:#172033}
+.wl-service-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.45rem .8rem;border:1px solid #cbd5e1;border-radius:.65rem;font-size:.875rem;font-weight:700;text-decoration:none;color:#172033}
+.wl-service-nav a[aria-current="page"]{background:#172033;border-color:#172033;color:#fff}
+.wl-service-nav a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+@media(max-width:480px){.wl-service-nav{gap:.35rem;padding:.5rem .75rem}.wl-service-nav a{flex:1 1 auto;padding:.4rem .55rem;font-size:.8rem}}
