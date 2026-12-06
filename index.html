@@ -2015,8 +2015,9 @@
         // Special registration uses the same personal-data and documentation form.
         const wlPreaut = (() => {
             const hash = new URLSearchParams(location.hash.slice(1));
-            const mode = hash.has('preautorizacion');
-            const token = hash.get('preautorizacion') || '';
+            const trackingMode = hash.has('seguimiento_preautorizado');
+            const mode = trackingMode || hash.has('preautorizacion');
+            const token = (trackingMode ? hash.get('seguimiento_preautorizado') : hash.get('preautorizacion')) || '';
             if (mode) history.replaceState(null, '', location.pathname + location.search);
             const el = id => document.getElementById(id);
             let auth = null, submitting = false;
@@ -2048,6 +2049,27 @@
                 el('step-3').querySelector('.form-label').textContent='Subida de archivos respaldatorios';
                 el('form-inscripcion').style.display='';
             }
+            async function trackingRpc(op,payload={}) {
+                const {data,error}=await window.db.rpc('wl_preautorizaciones_seguir',{p_tenant:window.currentTenantId,p_codigo:token,p_op:op,p_payload:payload});
+                if(error)throw error;return data;
+            }
+            function receipt(code){
+                const link=new URL(location.href);link.searchParams.set('tenant',window.tenantSlugActivo);link.hash='seguimiento_preautorizado='+encodeURIComponent(code);
+                const list=el('wl-preaut-courses'),note=document.createElement('p');note.textContent='Guardá este enlace privado de seguimiento (válido por un año). Permite consultar todos los expedientes y responder observaciones.';list.append(note);
+                const input=document.createElement('input');input.type='text';input.readOnly=true;input.className='form-input text-sm';input.value=link.href;input.autocomplete='off';list.append(input);
+                const b=document.createElement('button');b.type='button';b.className='bg-wlPrimary text-white px-4 py-2 rounded-lg font-bold';b.textContent='Copiar seguimiento';b.onclick=async()=>{try{await navigator.clipboard.writeText(input.value);b.textContent='Enlace copiado';}catch(e){input.select();}};list.append(b);
+                const a=document.createElement('a');a.href=link.href;a.className='block text-blue-700 underline mt-2';a.textContent='Abrir seguimiento de expedientes';a.onclick=e=>{e.preventDefault();location.assign(link.href);location.reload();};list.append(a);
+            }
+            async function renderTracking(){
+                const data=await trackingRpc('inspect');message('Seguimiento privado de tus expedientes');const list=el('wl-preaut-courses');
+                for(const c of data.cursos){const card=document.createElement('div');card.className='border border-slate-200 bg-white p-3 rounded-lg';
+                    const title=document.createElement('p');title.className='font-bold';title.textContent=c.curso+' · '+c.categoria+' · '+c.vigencia_meses+' meses';card.append(title);
+                    const state=document.createElement('p');state.textContent='Estado: '+c.estado;card.append(state);
+                    if(c.observaciones){const obs=document.createElement('p');obs.textContent='Observaciones: '+c.observaciones;card.append(obs);}
+                    if(c.estado==='OBSERVADO'){const file=document.createElement('input');file.type='file';file.accept='image/*,application/pdf';file.className='block my-2';card.append(file);const b=document.createElement('button');b.type='button';b.className='bg-wlPrimary text-white px-3 py-2 rounded-lg';b.textContent='Enviar subsanación';b.onclick=async()=>{if(!file.files[0])return alert('Seleccioná un archivo.');b.disabled=true;try{const archivo=await upload(file.files[0],'correccion-'+c.id,data.upload_scope);await trackingRpc('correct',{id:c.id,archivo});await renderTracking();}catch(e){alert(e.message||'No se pudo enviar la corrección');}finally{b.disabled=false;}};card.append(b);}
+                    list.append(card);
+                }
+            }
             async function init() {
                 if(!mode)return;
                 switchSection('seccion-inscripcion');
@@ -2055,22 +2077,24 @@
                 message('Validando acceso preautorizado…');
                 try {
                     if(!/^[a-f0-9]{64}$/.test(token))throw new Error('Código inválido');
+                    if(trackingMode){await renderTracking();return;}
                     auth=await rpc('inspect');
                     if(!auth.cursos.length){message('Inscripción ya enviada. Estado de tus expedientes:',auth.enviadas);return;}
                     lock();
                     message('Inscripción preautorizada · '+auth.cursos.length+' matrícula(s) · Sin pago adicional',auth.cursos);
                 }catch(e){auth=null;message('El enlace no es válido, fue revocado, venció o no corresponde a este registro. Solicitá un nuevo acceso al administrador.');}
             }
-            async function upload(file,slot) {
+            async function upload(file,slot,scope=auth?.upload_scope) {
                 if(!file||file.size>15*1024*1024)throw new Error('Adjuntá archivos válidos de hasta 15 MB.');
                 const types={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/heic':'heic','image/heif':'heif','application/pdf':'pdf'};
                 const ext=types[file.type];if(!ext||(slot==='foto'&&ext==='pdf'))throw new Error('Formato no admitido: usá imágenes o PDF.');
-                const path=window.currentTenantId+'/'+auth.upload_scope+'/'+slot+'-'+crypto.randomUUID()+'.'+ext;
+                if(!scope)throw new Error('Acceso de carga inválido');
+                const path=window.currentTenantId+'/'+scope+'/'+slot+'-'+crypto.randomUUID()+'.'+ext;
                 const {error}=await window.db.storage.from('wl-preaut-docs').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'0'});
                 if(error)throw error;return path;
             }
             async function submit(event) {
-                event.preventDefault();if(submitting||!auth||!auth.cursos.length)return;
+                event.preventDefault();if(trackingMode||submitting||!auth||!auth.cursos.length)return;
                 const form=el('form-inscripcion');if(!form.checkValidity()){form.reportValidity();return;}
                 const btn=el('btn-submit-tramite'), old=btn.innerHTML;
                 submitting=true;btn.disabled=true;btn.textContent='Enviando documentación…';
@@ -2086,7 +2110,7 @@
                     const result=await rpc('submit',payload);
                     form.reset();form.style.display='none';auth.cursos=[];
                     message('¡Inscripción enviada! '+result.cantidad+' expediente(s) pendientes de revisión. No se realizó ningún cobro.');
-                    try{const state=await rpc('inspect');message('¡Inscripción enviada! Estado de tus expedientes:',state.enviadas);}catch(e){}
+                    if(result.seguimiento)receipt(result.seguimiento);
                     window.scrollTo({top:0,behavior:'smooth'});
                 }catch(e){alert('No se pudo enviar: '+(e.message||'Volvé a intentar.'));}
                 finally{submitting=false;btn.disabled=false;btn.innerHTML=old;lucide.createIcons();}
