@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="rgb(var(--wl-primary))">
     <meta name="google" content="notranslate">
-    <meta name="description" content="Sistema de Registro Institucional. Valide profesionales, obtenga su matrícula oficial con respaldo tecnológico.">
-    <title>Portal Institucional · Cargando...</title>
+    <meta name="description" content="Sistema de Registro Institucional. Valide profesionales, consulte los servicios de registro profesional y validación documental.">
+    <title>Portal Institucional · Registro profesional</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -16,6 +16,8 @@
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
     <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Montserrat:wght@700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
     <script src="https://sdk.mercadopago.com/js/v2"></script>
 
@@ -430,10 +432,10 @@
 <body class="min-h-screen flex flex-col font-sans">
 
     <div id="hero-background-global">
-        <img id="dyn-hero-bg"
+        <img id="dyn-hero-bg" fetchpriority="high" decoding="async"
              src="https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&q=80"
              class="hero-bg-img"
-             alt="Background global"
+             alt=""
              onerror="this.src='https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&q=80'">
         <div class="hero-overlay"></div>
     </div>
@@ -455,7 +457,7 @@
             <div class="flex items-center cursor-pointer shrink-0" onclick="switchSection('seccion-inicio')">
                 <div class="w-20 md:w-24 lg:w-28 shrink-0 relative">
                     <div class="logo-arcada absolute left-0 top-[-25px] md:top-[-30px] lg:top-[-35px] w-20 h-24 md:w-24 md:h-28 lg:w-28 lg:h-32 z-50">
-                        <img id="nav-logo" src="https://placehold.co/200x200/fff/0f172a?text=Logo" alt="Logo Institución">
+                        <img id="nav-logo" decoding="async" src="https://placehold.co/200x200/fff/0f172a?text=Logo" alt="Logo Institución">
                     </div>
                 </div>
             </div>
@@ -1521,7 +1523,7 @@
                             <div class="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-wlSecondary/20 via-transparent to-transparent opacity-50"></div>
                             <h4 class="text-white text-xs font-bold uppercase tracking-[0.25em] mb-8 relative z-10 opacity-70 border-b border-white/10 pb-2">Muestra Oficial de Credencial</h4>
                             <div class="relative w-full max-w-[400px] aspect-[1.58/1] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] mb-8 transform -rotate-2 hover:rotate-0 transition-transform duration-500 overflow-hidden bg-slate-800 border border-white/20">
-                                <img id="demo-credencial-frente" src="https://placehold.co/1000x630/0a1128/d4af37?text=FRENTE+CREDENCIAL+(Cargando...)" class="w-full h-full object-cover absolute inset-0">
+                                <img loading="lazy" decoding="async" alt="Demostración de credencial frente" id="demo-credencial-frente" src="https://placehold.co/1000x630/0a1128/d4af37?text=FRENTE+CREDENCIAL+(Cargando...)" class="w-full h-full object-cover absolute inset-0">
                                 <div class="absolute inset-0 bg-black/20 flex flex-col justify-end p-5">
                                     <div class="w-12 h-16 bg-white/10 backdrop-blur-md rounded border border-white/30 absolute top-4 left-4 flex items-center justify-center">
                                         <i data-lucide="user" class="text-white w-6 h-6"></i>
@@ -1532,7 +1534,7 @@
                                 </div>
                             </div>
                             <div class="relative w-full max-w-[400px] aspect-[1.58/1] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] transform rotate-2 hover:rotate-0 transition-transform duration-500 overflow-hidden bg-slate-800 border border-white/20">
-                                <img id="demo-credencial-dorso" src="https://placehold.co/1000x630/f8fafc/0a1128?text=DORSO+CREDENCIAL+(Cargando...)" class="w-full h-full object-cover absolute inset-0">
+                                <img loading="lazy" decoding="async" alt="Demostración de credencial dorso" id="demo-credencial-dorso" src="https://placehold.co/1000x630/f8fafc/0a1128?text=DORSO+CREDENCIAL+(Cargando...)" class="w-full h-full object-cover absolute inset-0">
                                 <div class="absolute inset-0 bg-black/10 flex items-center justify-center">
                                     <div class="bg-white p-2 rounded shadow-lg">
                                         <i data-lucide="qr-code" class="w-12 h-12 text-black"></i>
@@ -2707,7 +2709,7 @@
                     <div class="col-span-1 rounded-2xl border p-6 flex flex-col transition-all duration-300 bg-slate-800/40 border-slate-700/50 grayscale-[40%] hover:grayscale-0">
                         <div class="flex items-start gap-4 mb-4">
                             <div class="w-20 h-20 bg-white rounded-2xl flex items-center justify-center shrink-0 shadow-inner overflow-hidden">
-                                ${inst.logo_url ? `<img src="${inst.logo_url}" class="w-full h-full object-contain p-2">` : `<i data-lucide="landmark" class="w-8 h-8 text-slate-300 opacity-50"></i>`}
+                                ${inst.logo_url ? `<img loading="lazy" decoding="async" src="${inst.logo_url}" alt="" class="w-full h-full object-contain p-2">` : `<i data-lucide="landmark" class="w-8 h-8 text-slate-300 opacity-50"></i>`}
                             </div>
                             <div class="flex-1">
                                 <h4 class="font-black text-sm md:text-base uppercase leading-tight mb-1 text-slate-300">${inst.nombre}</h4>
@@ -2725,7 +2727,7 @@
 
                 const esColbert = inst.id === 'fbeb2a0b-b96a-44ea-8bda-6e19ec134ad8';
                 const logoRender = inst.logo_url
-                    ? `<img src="${inst.logo_url}" alt="${inst.nombre}" class="w-full h-full object-contain ${esColbert ? 'scale-[1.35]' : 'p-2'}">`
+                    ? `<img loading="lazy" decoding="async" src="${inst.logo_url}" alt="${inst.nombre}" class="w-full h-full object-contain ${esColbert ? 'scale-[1.35]' : 'p-2'}">`
                     : `<i data-lucide="landmark" class="w-12 h-12 text-slate-300"></i>`;
 
                 const btnContacto = inst.web_url
@@ -2901,7 +2903,7 @@
                     return `
                         <div class="bg-white/5 border border-white/10 rounded-2xl p-5 flex flex-col items-center text-center hover:border-wlSecondary hover:bg-white/10 transition-all duration-300 group w-full sm:w-[300px] md:w-[340px]">
                             <div class="w-full aspect-square relative mb-4 bg-white rounded-xl cursor-pointer overflow-hidden" onclick="abrirModalImagen('${logo}')">
-                                <img src="${logo}" alt="${e.nombre}" class="absolute inset-0 w-full h-full object-contain p-6 group-hover:scale-105 transition-transform duration-300">
+                                <img loading="lazy" decoding="async" src="${logo}" alt="${e.nombre}" class="absolute inset-0 w-full h-full object-contain p-6 group-hover:scale-105 transition-transform duration-300">
                             </div>
                             <h4 class="text-wlSecondary font-bold text-base uppercase tracking-wider mb-2">${e.nombre}</h4>
                             ${e.descripcion ? `<p class="text-slate-400 text-xs leading-relaxed line-clamp-3 mb-3">${e.descripcion}</p>` : ''}
@@ -2925,7 +2927,7 @@
                 const logo = emp.logo_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(emp.nombre || 'Emp')}&background=0a1128&color=d4af37&size=80`;
                 logoBox.style.opacity = '0';
                 setTimeout(() => {
-                    logoBox.innerHTML = `<img src="${logo}" alt="${emp.nombre || 'Empresa'}">`;
+                    logoBox.innerHTML = `<img loading="lazy" decoding="async" src="${logo}" alt="${emp.nombre || 'Empresa'}">`;
                     logoBox.style.transition = 'opacity 0.5s ease';
                     logoBox.style.opacity = '1';
                 }, 250);
@@ -3273,7 +3275,7 @@
                     return `
                         <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-8 text-center hover:shadow-xl transition-all hover:border-wlSecondary/50">
                             <div class="w-32 h-32 rounded-2xl overflow-hidden border-2 border-wlSecondary mx-auto mb-4 shadow-md bg-slate-100">
-                                <img src="${foto}" alt="${m.nombre}" class="w-full h-full object-cover object-top">
+                                <img loading="lazy" decoding="async" src="${foto}" alt="${m.nombre}" class="w-full h-full object-cover object-top">
                             </div>
                             <h3 class="font-title font-black text-lg text-wlPrimary mb-1">${m.nombre}</h3>
                             <p class="text-wlSecondary font-bold text-xs uppercase tracking-widest mb-3">${m.titulo || 'Miembro del Comité'}</p>
@@ -4344,5 +4346,6 @@
     <script src="wl-compact-home.js" defer></script>
     <script src="wl-service-routing.js" defer></script>
     <script src="wl-mobile-accessibility.js" defer></script>
+    <script src="wl-portal-seo.js" defer></script>
 </body>
 </html>
