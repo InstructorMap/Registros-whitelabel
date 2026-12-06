@@ -873,6 +873,8 @@
         // ==========================================
         let currentView = 'front';
         let alumnoActual = null;
+        let wlPrivateTracking = new URLSearchParams(location.hash.slice(1)).get('seguimiento_preautorizado') || '';
+        if(wlPrivateTracking)history.replaceState(null,'',location.pathname+location.search);
         let carnetsDisponibles = [];
         let configGlobal = {};
         let configDiseno = {};
@@ -948,6 +950,7 @@
             await window.initTenant();
             await cargarConfiguracionInicial();
             await cargarDescripcionesCategoriasLegajo();
+            if(wlPrivateTracking){await abrirLegajoPrivado();return;}
             const savedDni = localStorage.getItem('session_dni');
             if (savedDni && el('input-dni')) {
                 el('input-dni').value = savedDni;
@@ -1065,6 +1068,19 @@
         // ==========================================
         // AUTENTICACIÓN MULTI-CARNET
         // ==========================================
+        async function abrirLegajoPrivado(){
+            const errorDiv=el('login-error');const btn=el('btn-ingresar');
+            try{
+                if(!/^[a-f0-9]{64}$/.test(wlPrivateTracking))throw new Error('Enlace privado inválido');
+                if(btn)btn.disabled=true;
+                const {data,error}=await window.db.functions.invoke('wl-preaut-legajo',{body:{tenant:window.currentTenantId,codigo:wlPrivateTracking}});
+                if(error||!Array.isArray(data?.carnets)||!data.carnets.length)throw new Error('No se pudo abrir el legajo. Verificá el enlace de seguimiento y que haya matrículas aprobadas.');
+                carnetsDisponibles=data.carnets;
+                mostrarSelectorCarnets();
+            }catch(e){if(errorDiv){errorDiv.textContent=e.message;safeClass('login-error','remove','hidden');}wlPrivateTracking='';}
+            finally{if(btn)btn.disabled=false;}
+        }
+        function privateReadOnly(){if(alumnoActual?.wl_preaut_curso_id){alert('Este legajo privado permite consultar y descargar la credencial. Para modificar datos o solicitar nuevos trámites, contactá al registro.');return true;}return false;}
         async function ingresar() {
             const btn = el('btn-ingresar');
             const errorDiv = el('login-error');
@@ -1088,10 +1104,11 @@
                     .select('*')
                     .eq('dni', dni)
                     .eq('tenant_id', window.currentTenantId)
+                    .is('wl_preaut_curso_id',null)
                     .order('fecha_alta', { ascending: false });
                 
                 if (error) throw new Error('Error de red. Revise su conexión.');
-                if (!padronList || padronList.length === 0) throw new Error('DNI no encontrado en el Padrón Oficial.');
+                if (!padronList || padronList.length === 0) throw new Error('No hay matrículas ordinarias para ese DNI. Si tu inscripción fue preautorizada, ingresá desde tu enlace privado de seguimiento.');
 
                 carnetsDisponibles = padronList;
                 localStorage.setItem('session_dni', dni);
@@ -1168,6 +1185,7 @@
         }
 
         function cerrarSesion() {
+            wlPrivateTracking='';
             alumnoActual = null;
             carnetsDisponibles = [];
             localStorage.removeItem('session_dni');
@@ -1246,6 +1264,7 @@
         }
 
         function cambiarPantallaLogin(screenId) {
+            if(screenId==='screen-foto'&&privateReadOnly())return;
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             safeClass(screenId, 'add', 'active');
             
@@ -1399,6 +1418,7 @@
            estático como fallback (sin romper el flujo del usuario).
            ====================================================================== */
         function renovarMatricula() {
+            if(privateReadOnly())return;
             const alias = configGlobal.alias_cbu || '---';
             const cbu = configGlobal.cbu || '---';
             const titular = configGlobal.titular_cuenta || '---';
@@ -1509,6 +1529,7 @@
         }
 
         async function enviarRenovacion(e) {
+            if(alumnoActual?.wl_preaut_curso_id){e?.preventDefault();privateReadOnly();return;}
             e.preventDefault();
             const btn = document.getElementById('btn-enviar-renovacion');
             const orig = btn.innerHTML;
@@ -1865,6 +1886,7 @@
         // PERFIL
         // ==========================================
         async function guardarPerfil() {
+            if(privateReadOnly())return;
             const btn = el('btn-guardar-perfil');
             if(!btn || !alumnoActual) return;
             
@@ -2268,6 +2290,7 @@
         }
 
         function abrirModalNuevoDiploma() {
+            if(privateReadOnly())return;
             safeClass('modal-nuevo-diploma', 'remove', 'hidden');
             lucide.createIcons();
         }
@@ -2280,6 +2303,7 @@
            - Invoca 'crear-pago-mp' y redirige a MercadoPago
            ====================================================================== */
         async function subirNuevoDiploma(e) {
+            if(alumnoActual?.wl_preaut_curso_id){e?.preventDefault();privateReadOnly();return;}
             e.preventDefault();
             const btn = el('btn-enviar-nuevo-diploma');
             if (!btn || !alumnoActual) return;
