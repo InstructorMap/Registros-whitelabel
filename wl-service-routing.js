@@ -24,7 +24,7 @@ function init(){
   if(key&&!restoring&&!special()){
    const u=urlFor(key);if(u.href!==location.href)history.pushState(null,"",u.href);
   }
-  reflect();return result;
+  reflect();window.dispatchEvent(new Event("wl:service-change"));return result;
  };
  function restore(){
   if(special())return;
