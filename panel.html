@@ -332,10 +332,10 @@
                 <button onclick="showTab('biblioteca')" id="nav-biblioteca" class="sidebar-link w-full"><i data-lucide="library" class="w-4 h-4"></i> Biblioteca</button>
                 <button onclick="showTab('tesis')" id="nav-tesis" class="sidebar-link w-full"><i data-lucide="microscope" class="w-4 h-4"></i> Auditoría Tesis</button>
 
-                <div class="px-2 py-2 text-[9px] font-bold text-wlSecondary uppercase tracking-widest mt-6">Red Judicial (B2B)</div>
+                <div id="wl-b2b-section-title" class="px-2 py-2 text-[9px] font-bold text-wlSecondary uppercase tracking-widest mt-6">Gestión institucional (B2B)</div>
                 <button onclick="showTab('preautorizaciones')" id="nav-preautorizaciones" class="sidebar-link w-full" style="display:none"><i data-lucide="clipboard-check" class="w-4 h-4"></i> Inscripciones preautorizadas</button>
                 <button onclick="showTab('crm-institutos')" id="nav-crm-institutos" class="sidebar-link w-full" style="display:none"><i data-lucide="users-round" class="w-4 h-4"></i> Prospectos institucionales</button>
-                <button onclick="showTab('convenios')" id="nav-convenios" class="sidebar-link w-full"><i data-lucide="scale" class="w-4 h-4"></i> Solicitudes de Entidades</button>
+                <button onclick="showTab('convenios')" id="nav-convenios" class="sidebar-link w-full"><i data-lucide="handshake" class="w-4 h-4"></i> <span id="wl-b2b-nav-title">Solicitudes de convenios</span></button>
 
                 <div class="px-2 py-2 text-[9px] font-bold text-slate-500 uppercase tracking-widest mt-6">Sistema</div>
                 <button onclick="showTab('aliados')" id="nav-aliados" class="sidebar-link w-full"><i data-lucide="award" class="w-4 h-4"></i> Gestión Aliados</button>
@@ -807,7 +807,7 @@
                                 <div class="permission-checkbox"><input type="checkbox" id="perm-campus" value="mod-campus" class="w-4 h-4"><label for="perm-campus" class="text-sm mb-0">Portal Científico</label></div>
                                 <div class="permission-checkbox"><input type="checkbox" id="perm-biblioteca" value="mod-biblioteca" class="w-4 h-4"><label for="perm-biblioteca" class="text-sm mb-0">Biblioteca</label></div>
                                 <div class="permission-checkbox"><input type="checkbox" id="perm-tesis" value="mod-tesis" class="w-4 h-4"><label for="perm-tesis" class="text-sm mb-0">Tesis</label></div>
-                                <div class="permission-checkbox"><input type="checkbox" id="perm-convenios" value="mod-convenios" class="w-4 h-4"><label for="perm-convenios" class="text-sm mb-0">Red Judicial B2B</label></div>
+                                <div class="permission-checkbox"><input type="checkbox" id="perm-convenios" value="mod-convenios" class="w-4 h-4"><label for="perm-convenios" id="wl-b2b-permission-title" class="text-sm mb-0">Convenios institucionales</label></div>
                                 <div class="permission-checkbox"><input type="checkbox" id="perm-aliados" value="mod-aliados" class="w-4 h-4"><label for="perm-aliados" class="text-sm mb-0">Institutos Aliados</label></div>
                                 <div class="permission-checkbox"><input type="checkbox" id="perm-cursos-b2b" value="mod-cursos-b2b" class="w-4 h-4"><label for="perm-cursos-b2b" class="text-sm mb-0">Auditoría Cursos</label></div>
                                 <div class="permission-checkbox"><input type="checkbox" id="perm-empresas" value="mod-empresas" class="w-4 h-4"><label for="perm-empresas" class="text-sm mb-0">Red de Empresas</label></div>
@@ -837,9 +837,9 @@
                         <div>
                             <h3 class="font-bold text-lg text-white flex items-center gap-2">
                                 <i data-lucide="scale" class="text-wlSecondary w-5 h-5"></i>
-                                Solicitudes de Entidades Judiciales
+                                <span id="wl-b2b-view-title">Solicitudes de convenios institucionales</span>
                             </h3>
-                            <p class="text-xs text-slate-400 mt-1">Colegios de Abogados y Estudios Jurídicos que solicitan acceso al padrón federal de profesionales.</p>
+                            <p id="wl-b2b-description" class="text-xs text-slate-400 mt-1">Solicitudes de colaboración y convenios de las instituciones del registro actual.</p>
                         </div>
                         <button onclick="cargarConveniosPanel()" class="bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-colors">
                             <i data-lucide="refresh-cw" class="w-4 h-4"></i> REFRESCAR
@@ -869,9 +869,9 @@
                         <table class="w-full text-left text-sm">
                             <thead>
                                 <tr>
-                                    <th class="p-3">Institución / Estudio</th>
+                                    <th id="wl-b2b-institution-column" class="p-3">Institución / Entidad</th>
                                     <th class="p-3">Tipo</th>
-                                    <th class="p-3">Autoridad Solicitante</th>
+                                    <th id="wl-b2b-contact-column" class="p-3">Responsable solicitante</th>
                                     <th class="p-3">Email</th>
                                     <th class="p-3">Estado</th>
                                     <th class="p-3 text-right">Acciones</th>
@@ -1336,6 +1336,7 @@
             lucide.createIcons();
             await window.initTenant();
             wlArm.brand();
+            wlB2B.apply();
             await aplicarLogoYHero();
             await verificarSesion();
         });
@@ -1531,7 +1532,7 @@
                 'padron':'Padrón Nacional', 
                 'aliados':'Gestión de Aliados', 
                 'cursos-b2b':'Auditoría de Cursos B2B',
-                'convenios':'Red Judicial (B2B) · Solicitudes de Entidades',
+                'convenios':wlB2B.copy().page,
                 'empresas':'Red de Empresas', 
                 'comite':'Comité Evaluador', 
                 'campus':'Portal Científico', 
@@ -3578,9 +3579,22 @@
         }
 
         // ==========================================
-        // 17. CONVENIOS B2B (RED JUDICIAL)
+        // 17. CONVENIOS B2B — Identidad y textos por registro
         // ==========================================
+
+        const wlB2B=(()=>{
+            const general={group:"Gestión institucional (B2B)",nav:"Solicitudes de convenios",permission:"Convenios institucionales",page:"Gestión institucional · Solicitudes de convenios",title:"Solicitudes de convenios institucionales",description:"Gestioná las solicitudes de colaboración y convenios de las instituciones del registro actual.",institution:"Institución / Entidad",contact:"Responsable solicitante",empty:"No hay solicitudes de convenios institucionales.",approve:"¿Aprobar esta solicitud de convenio institucional?",reject:"¿Rechazar esta solicitud de convenio institucional?"};
+            const remaep={...general,group:"Instituciones y convenios (B2B)",page:"REMAEP · Convenios institucionales",title:"Solicitudes de convenios institucionales",description:"Gestioná solicitudes de institutos de capacitación, entidades educativas, organizaciones y servicios de salud y emergencias que deseen establecer convenios con REMAEP. Las consultas comerciales iniciales están en Prospectos institucionales.",institution:"Instituto / Organización"};
+            const judicial={group:"Red Judicial (B2B)",nav:"Solicitudes de Entidades",permission:"Red Judicial B2B",page:"Red Judicial (B2B) · Solicitudes de Entidades",title:"Solicitudes de Entidades Judiciales",description:"Colegios de Abogados y Estudios Jurídicos que solicitan acceso al padrón federal de profesionales.",institution:"Institución / Estudio",contact:"Autoridad solicitante",empty:"No hay solicitudes de entidades judiciales.",approve:"¿Aprobar esta solicitud de convenio B2B?",reject:"¿Rechazar esta solicitud de convenio B2B?"};
+            function copy(){const slug=String(window.tenantConfigGlobal?.slug||window.tenantSlugActivo||"").toLowerCase();return slug==="renmcycf"?judicial:slug==="remaep"?remaep:general;}
+            function apply(){const c=copy();for(const [id,key] of Object.entries({"wl-b2b-section-title":"group","wl-b2b-nav-title":"nav","wl-b2b-permission-title":"permission","wl-b2b-view-title":"title","wl-b2b-description":"description","wl-b2b-institution-column":"institution","wl-b2b-contact-column":"contact"})){const node=document.getElementById(id);if(node)node.textContent=c[key];}}
+            function typeLabel(value){const raw=String(value||"").trim(),key=raw.toUpperCase().replace(/[\s-]+/g,"_");const known={ESTUDIO_JURIDICO:"Estudio jurídico",COLEGIO_ABOGADOS:"Colegio de abogados",COLEGIO_DE_ABOGADOS:"Colegio de abogados",INSTITUTO:"Instituto",INSTITUTO_CAPACITACION:"Instituto de capacitación",CENTRO_CAPACITACION:"Centro de capacitación",ENTIDAD_EDUCATIVA:"Entidad educativa",SERVICIO_EMERGENCIAS:"Servicio de emergencias",ORGANIZACION:"Organización"};return known[key]||(raw?raw.replace(/_/g," "):"Entidad");}
+            function escape(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+            return {copy,apply,typeLabel,escape};
+        })();
+
         async function cargarConveniosPanel() {
+            wlB2B.apply();
             const tbody = document.getElementById('convenios-body');
             if (!tbody) return;
             tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Cargando solicitudes...</td></tr>';
@@ -3606,7 +3620,7 @@
                 if (statRech) statRech.innerText = rechazados;
 
                 if (!data || data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-slate-400"><i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 text-slate-600"></i>No hay solicitudes de entidades judiciales.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-slate-400"><i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 text-slate-600"></i>'+wlB2B.escape(wlB2B.copy().empty)+'</td></tr>';
                     lucide.createIcons();
                     return;
                 }
@@ -3621,26 +3635,26 @@
                     const tipoClass = (c.tipo === 'ESTUDIO_JURIDICO' || (c.tipo || '').toLowerCase().includes('estudio'))
                         ? 'bg-purple-900/30 text-purple-300 border border-purple-500/30'
                         : 'bg-blue-900/30 text-blue-300 border border-blue-500/30';
-                    const tipoLabel = (c.tipo || '').toLowerCase().includes('estudio') ? 'Estudio Jurídico' : (c.tipo || '').toLowerCase().includes('colegio') ? 'Colegio' : (c.tipo || 'Entidad');
+                    const tipoLabel = wlB2B.escape(wlB2B.typeLabel(c.tipo));
                     const fecha = c.created_at ? new Date(c.created_at).toLocaleDateString('es-AR') : '—';
 
                     return `
                     <tr class="border-b border-white/5 hover:bg-wlSecondary/[0.02]">
                         <td class="p-3">
-                            <span class="text-white font-bold block">${c.institucion || c.nombre_institucion || 'S/D'}</span>
+                            <span class="text-white font-bold block">${wlB2B.escape(c.institucion || c.nombre_institucion || 'S/D')}</span>
                             <span class="text-[10px] text-slate-400">Solicitud del ${fecha}</span>
                         </td>
                         <td class="p-3"><span class="px-2 py-1 rounded text-[9px] font-bold uppercase ${tipoClass}">${tipoLabel}</span></td>
-                        <td class="p-3 text-xs text-slate-300">${c.autoridad || c.autoridad_solicitante || 'S/D'}</td>
+                        <td class="p-3 text-xs text-slate-300">${wlB2B.escape(c.autoridad || c.autoridad_solicitante || 'S/D')}</td>
                         <td class="p-3 text-xs font-mono text-slate-400">
-                            ${c.email ? `<a href="mailto:${c.email}" class="hover:text-wlSecondary transition-colors">${c.email}</a>` : '—'}
+                            ${c.email ? `<a href="mailto:${encodeURIComponent(String(c.email))}" class="hover:text-wlSecondary transition-colors">${wlB2B.escape(c.email)}</a>` : '—'}
                         </td>
-                        <td class="p-3"><span class="px-2 py-1 rounded text-[9px] font-bold uppercase ${estadoClass}">${estado}</span></td>
+                        <td class="p-3"><span class="px-2 py-1 rounded text-[9px] font-bold uppercase ${estadoClass}">${wlB2B.escape(estado)}</span></td>
                         <td class="p-3 text-right">
                             <div class="flex justify-end gap-1.5 flex-wrap">
-                                ${estado !== 'APROBADO' ? `<button onclick="auditarConvenio('${c.id}', 'APROBADO')" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"><i data-lucide="check" class="w-3 h-3"></i> Aprobar</button>` : ''}
-                                ${estado !== 'RECHAZADO' ? `<button onclick="auditarConvenio('${c.id}', 'RECHAZADO')" class="bg-red-600/20 hover:bg-red-600/40 text-red-400 border border-red-500/30 px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"><i data-lucide="x" class="w-3 h-3"></i> Rechazar</button>` : ''}
-                                ${estado !== 'PENDIENTE' ? `<button onclick="auditarConvenio('${c.id}', 'PENDIENTE')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"><i data-lucide="rotate-ccw" class="w-3 h-3"></i> Revertir</button>` : ''}
+                                ${estado !== 'APROBADO' ? `<button onclick="auditarConvenio('${wlB2B.escape(c.id)}', 'APROBADO')" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"><i data-lucide="check" class="w-3 h-3"></i> Aprobar</button>` : ''}
+                                ${estado !== 'RECHAZADO' ? `<button onclick="auditarConvenio('${wlB2B.escape(c.id)}', 'RECHAZADO')" class="bg-red-600/20 hover:bg-red-600/40 text-red-400 border border-red-500/30 px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"><i data-lucide="x" class="w-3 h-3"></i> Rechazar</button>` : ''}
+                                ${estado !== 'PENDIENTE' ? `<button onclick="auditarConvenio('${wlB2B.escape(c.id)}', 'PENDIENTE')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors"><i data-lucide="rotate-ccw" class="w-3 h-3"></i> Revertir</button>` : ''}
                             </div>
                         </td>
                     </tr>`;
@@ -3655,9 +3669,9 @@
 
         async function auditarConvenio(id, estado) {
             const confirmMsg = estado === 'APROBADO'
-                ? '¿Aprobar esta solicitud de convenio B2B? La entidad tendrá acceso al padrón federal de profesionales.'
+                ? wlB2B.copy().approve
                 : estado === 'RECHAZADO'
-                    ? '¿Rechazar esta solicitud? La entidad no tendrá acceso al padrón.'
+                    ? wlB2B.copy().reject
                     : '¿Revertir a estado PENDIENTE? La entidad deberá ser re-evaluada.';
             if (!confirm(confirmMsg)) return;
             try {
