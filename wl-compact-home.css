@@ -96,3 +96,22 @@ html.wl-menu-open{overflow:hidden}
 .wl-demo-real{text-decoration:underline;color:#e7d6a2}
 .wl-demo-cta{margin-top:1rem;text-decoration:none}
 @media(max-width:760px){.wl-demo-layout{grid-template-columns:1fr}.wl-demo-verify-row{flex-direction:column;align-items:stretch}}
+
+/* Commercial simulator: accessible, responsive and readable on the dark institutional portal. */
+.wl-calc-form{display:grid;gap:1rem;margin:1rem 0}
+.wl-calc-form fieldset{min-width:0;border:1px solid #64748b;border-radius:.8rem;padding:1rem}
+.wl-calc-form legend{padding:0 .4rem;font-weight:800;color:#f8fafc}
+.wl-calc-form fieldset>p,.wl-calc-hint{font-size:.86rem;line-height:1.55;color:#cbd5e1;margin:.65rem 0}
+.wl-calc-form select{display:block;width:100%;min-height:46px;margin-top:.4rem;border:1px solid #94a3b8;border-radius:.5rem;background:#fff;color:#10243b;padding:.65rem;font-size:1rem}
+.wl-calc-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin-top:1rem}
+.wl-calc-row{min-width:0;background:#10243b;border:1px solid #64748b;border-radius:.65rem;padding:.85rem;display:grid;gap:.6rem}
+.wl-calc-row h3{font-weight:800;font-size:1.1rem;color:#fff}
+.wl-calc-row .wl-calc-unit{color:#e7d6a2;font-size:.85rem}
+.wl-calc-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin:1rem 0}
+.wl-calc-metric{display:flex;flex-direction:column;gap:.5rem;min-width:0;padding:1rem;background:#10243b;border:1px solid #64748b;border-radius:.7rem;overflow-wrap:anywhere}
+.wl-calc-metric span{font-size:.8rem;color:#cbd5e1}
+.wl-calc-metric strong{font-size:clamp(1rem,2vw,1.35rem);font-weight:800;font-variant-numeric:tabular-nums}
+.wl-calc-metric[data-result="positive"]{border-color:#9dd4b7}.wl-calc-metric[data-result="positive"] strong{color:#b6e6cd}
+.wl-calc-metric[data-result="negative"]{border-color:#f8b4a0}.wl-calc-metric[data-result="negative"] strong{color:#ffd0c2}
+@media(max-width:760px){.wl-calc-rows{grid-template-columns:1fr}.wl-calc-results{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-calc-form fieldset{padding:.7rem}.wl-calc-metric{padding:.7rem}}
+@media(max-width:340px){.wl-calc-results{grid-template-columns:1fr}}
