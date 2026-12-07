@@ -1,0 +1,1 @@
+(()=>{"use strict";const input=document.getElementById("ins-growth-ref"), consent=document.getElementById("ins-growth-consent");if(!input||!consent)return;const params=new URLSearchParams(location.search);const ref=params.get("ref");if(ref&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref))input.value=ref;})();
