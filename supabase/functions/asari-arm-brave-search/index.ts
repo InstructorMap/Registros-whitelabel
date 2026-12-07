@@ -10,7 +10,12 @@ Deno.serve(async (req:Request)=>{
  const origin=req.headers.get("origin")||"";
  const headers:Record<string,string>={"Content-Type":"application/json","Cache-Control":"no-store, private","Vary":"Origin","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
  if(origins.has(origin)){headers["Access-Control-Allow-Origin"]=origin;headers["Access-Control-Allow-Headers"]="authorization, apikey, x-client-info, content-type";headers["Access-Control-Allow-Methods"]="POST, OPTIONS";}
- const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
+ const reply=(body:unknown,status=200)=>{
+ const meta=body as {state?:string;reserved?:boolean;provider_status?:number;month_reserved?:number};
+ // Only operational outcome, never queries, result content, URLs, tokens or response body.
+ if(meta.reserved===true||meta.state==="completed")console.info("ARM_BRAVE_OUTCOME "+JSON.stringify({state:meta.state,provider_status:meta.provider_status??(meta.state==="completed"?200:null)}));
+ return new Response(JSON.stringify(body),{status,headers});
+ };
  if(origin&&!origins.has(origin))return reply({state:"forbidden"},403);
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return reply({state:"method_not_allowed"},405);
