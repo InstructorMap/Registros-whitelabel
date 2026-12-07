@@ -510,26 +510,25 @@
     </nav>
 
     <div class="mobile-overlay" id="mobile-overlay" onclick="toggleMobileMenu()"></div>
-    <div class="mobile-menu" id="mobile-menu">
-        <button class="absolute top-6 right-6 text-white" onclick="toggleMobileMenu()" aria-label="Cerrar menú"><i data-lucide="x" class="w-8 h-8"></i></button>
-        <div class="text-wlSecondary text-[10px] font-black uppercase tracking-[0.2em] border-b border-white/10 pb-2 mb-2">Soy Profesional</div>
-        <button onclick="switchSection('seccion-inscripcion'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="user-plus" class="w-5 h-5 text-wlSecondary"></i> Matricularme</button>
-        <a href="legajo.html" onclick="toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="folder-check" class="w-5 h-5 text-wlSecondary"></i> Legajo Digital</a>
-        <div class="text-wlSecondary text-[10px] font-black uppercase tracking-[0.2em] border-b border-white/10 pb-2 mb-2 mt-4">Soy Institución</div>
-        <button onclick="switchSection('seccion-convenios-b2b'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="building-2" class="w-5 h-5 text-wlSecondary"></i> Convenios</button>
-        <div class="text-wlSecondary text-[10px] font-black uppercase tracking-[0.2em] border-b border-white/10 pb-2 mb-2 mt-4">Quiero Verificar</div>
-        <button onclick="switchSection('seccion-verificacion'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="search" class="w-5 h-5 text-wlSecondary"></i> Ver Matrícula</button>
-        <button onclick="switchSection('seccion-tracking'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="package-search" class="w-5 h-5 text-wlSecondary"></i> Seguir Trámite</button>
-        <div class="text-wlSecondary text-[10px] font-black uppercase tracking-[0.2em] border-b border-white/10 pb-2 mb-2 mt-4">Explorar</div>
-        <button onclick="switchSection('seccion-institucional'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="landmark" class="w-5 h-5 text-wlSecondary"></i> Institucional</button>
-        <button onclick="switchSection('seccion-mapa'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="map-pin" class="w-5 h-5 text-wlSecondary"></i> Directorio Nacional</button>
-        <button onclick="switchSection('seccion-categorias'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="layers" class="w-5 h-5 text-wlSecondary"></i> Categorías</button>
-        <button onclick="switchSection('seccion-comite'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="shield" class="w-5 h-5 text-wlSecondary"></i> Autoridades</button>
-        <button onclick="switchSection('seccion-portal-divulgacion'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="book-open" class="w-5 h-5 text-wlSecondary"></i> Portal Científico</button>
-        <button onclick="switchSection('seccion-biblioteca'); toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="library" class="w-5 h-5 text-wlSecondary"></i> Biblioteca</button>
-        <div class="text-wlSecondary text-[10px] font-black uppercase tracking-[0.2em] border-b border-white/10 pb-2 mb-2 mt-4">Experiencias</div>
-        <a href="test-perfil.html" onclick="toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="compass" class="w-5 h-5 text-wlSecondary"></i> Test de Perfil</a>
-        <a href="desafio-forense.html" onclick="toggleMobileMenu();" class="text-white text-sm font-bold uppercase tracking-widest hover:text-wlSecondary text-left flex items-center gap-3"><i data-lucide="target" class="w-5 h-5 text-wlSecondary"></i> Protocolos de Emergencias</a>
+    <div class="mobile-menu" id="mobile-menu" data-wl-menu="v31" role="dialog" aria-label="Menú principal" aria-hidden="true" inert>
+      <div class="wl-mobile-heading"><img id="wl-mobile-logo" alt="" hidden><span id="wl-mobile-title">Menú principal</span><button type="button" class="wl-mobile-close" onclick="toggleMobileMenu()" aria-label="Cerrar menú"><i data-lucide="x" aria-hidden="true"></i></button></div>
+      <nav class="wl-mobile-navigation" aria-label="Servicios del registro">
+        <button type="button" class="wl-mobile-item wl-mobile-primary" data-cta="matricularme" onclick="switchSection('seccion-inscripcion'); toggleMobileMenu();"><i data-lucide="user-plus" aria-hidden="true"></i><span>Matricularme ahora</span></button>
+        <section class="wl-mobile-section"><h2>Soy profesional</h2><a class="wl-mobile-item" href="legajo.html" data-cta="legajo" onclick="toggleMobileMenu();"><i data-lucide="folder-check" aria-hidden="true"></i><span>Mi legajo digital</span></a>
+<button type="button" class="wl-mobile-item " data-cta="seguir" onclick="switchSection('seccion-tracking'); toggleMobileMenu();"><i data-lucide="package-search" aria-hidden="true"></i><span>Seguir mi trámite</span></button></section>
+        <section class="wl-mobile-section"><h2>Soy institución</h2><button type="button" class="wl-mobile-item " data-cta="convenios" onclick="switchSection('seccion-convenios-b2b'); toggleMobileMenu();"><i data-lucide="graduation-cap" aria-hidden="true"></i><span>Programa para institutos</span></button>
+<a class="wl-mobile-item" href="alianzas.html" onclick="toggleMobileMenu();"><i data-lucide="handshake" aria-hidden="true"></i><span>Convenios y alianzas</span></a></section>
+        <section class="wl-mobile-section"><h2>Validación</h2><button type="button" class="wl-mobile-item " data-cta="verificar" onclick="switchSection('seccion-verificacion'); toggleMobileMenu();"><i data-lucide="search" aria-hidden="true"></i><span>Buscar y verificar matrícula</span></button></section>
+        <section class="wl-mobile-section"><h2>Recursos y formación</h2><a class="wl-mobile-item" href="test-perfil.html" onclick="toggleMobileMenu();"><i data-lucide="compass" aria-hidden="true"></i><span>Test de perfil profesional</span></a>
+<a class="wl-mobile-item" href="desafio-forense.html" onclick="toggleMobileMenu();"><i data-lucide="heart-pulse" aria-hidden="true"></i><span>Protocolos de emergencias</span></a>
+<button type="button" class="wl-mobile-item " onclick="switchSection('seccion-portal-divulgacion'); toggleMobileMenu();"><i data-lucide="book-open" aria-hidden="true"></i><span>Portal científico</span></button>
+<button type="button" class="wl-mobile-item " onclick="switchSection('seccion-biblioteca'); toggleMobileMenu();"><i data-lucide="library" aria-hidden="true"></i><span>Biblioteca</span></button></section>
+        <section class="wl-mobile-section"><h2>Información institucional</h2><button type="button" class="wl-mobile-item " onclick="switchSection('seccion-institucional'); toggleMobileMenu();"><i data-lucide="landmark" aria-hidden="true"></i><span>Sobre el registro</span></button>
+<button type="button" class="wl-mobile-item " onclick="switchSection('seccion-mapa'); toggleMobileMenu();"><i data-lucide="map-pin" aria-hidden="true"></i><span>Directorio nacional</span></button>
+<button type="button" class="wl-mobile-item " onclick="switchSection('seccion-categorias'); toggleMobileMenu();"><i data-lucide="layers" aria-hidden="true"></i><span>Categorías</span></button>
+<button type="button" class="wl-mobile-item " onclick="switchSection('seccion-comite'); toggleMobileMenu();"><i data-lucide="shield" aria-hidden="true"></i><span>Autoridades</span></button></section>
+      </nav>
+      <div class="wl-mobile-footer"><button type="button" class="wl-mobile-item wl-mobile-contact" onclick="toggleMobileMenu(); requestAnimationFrame(()=>document.querySelector('#floatingMenu .main-float')?.click());"><i data-lucide="message-circle" aria-hidden="true"></i><span>¿Dudas? Consultanos</span></button></div>
     </div>
 
     <main class="w-full flex flex-col">
@@ -4175,7 +4174,67 @@
     <script src="wl-analytics-v2.js" defer></script>
     <script src="wl-compact-home.js" defer></script>
     <script src="wl-service-routing.js" defer></script>
-    <script src="wl-mobile-accessibility.js" defer></script>
+    <style id="wl-mobile-v31-style">
+html.wl-menu-open{overflow:hidden}
+html #mobile-menu[data-wl-menu="v31"]{width:min(94vw,400px);max-width:400px;height:100vh;height:100dvh;padding:0;gap:0;overflow:hidden;display:flex;color:#fff;box-sizing:border-box}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-heading{display:flex;align-items:center;gap:10px;flex-shrink:0;padding:12px 16px;border-bottom:1px solid #ffffff24;min-height:64px}
+#wl-mobile-logo:not([hidden]){width:38px;height:38px;object-fit:contain;background:#fff;border-radius:50%;padding:3px}
+#wl-mobile-title{flex:1;font-size:14px;font-weight:800;line-height:1.35;color:rgb(var(--wl-secondary))}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-close{display:grid;place-items:center;min-width:44px;min-height:44px;color:#fff;background:#ffffff0c}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-close svg{width:23px;height:23px}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-navigation{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px;scrollbar-width:thin}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-section{border-bottom:1px solid #ffffff1f;padding:13px 0 9px}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-section h2{font-size:11px;font-weight:800;letter-spacing:.10em;text-transform:uppercase;color:rgb(var(--wl-secondary));margin:0 0 5px 4px;line-height:1.5}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-item{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;text-align:left;font-size:14px;font-weight:650;letter-spacing:0;line-height:1.35;color:#fff;background:transparent;text-transform:none;border-radius:10px}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-item svg{width:20px;height:20px;flex-shrink:0;color:rgb(var(--wl-secondary))}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-item:hover,#mobile-menu[data-wl-menu="v31"] .wl-mobile-item:active{background:#ffffff12}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-primary{background:rgb(var(--wl-secondary));color:#07172f;font-size:15px;font-weight:850;min-height:52px;justify-content:center}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-primary svg{color:#07172f}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-footer{padding:10px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid #ffffff24;flex-shrink:0}
+#mobile-menu[data-wl-menu="v31"] .wl-mobile-contact{border:1px solid rgb(var(--wl-secondary));justify-content:center}
+@media(prefers-reduced-motion:reduce){#mobile-menu[data-wl-menu="v31"]{transition:none!important}}
+</style>
+<script id="wl-mobile-v31-accessibility">
+/* Accessible mobile menu enhancement for the compact-home pilot. */
+(() => {
+"use strict";
+let installed=false;
+function init(){
+ if(installed)return;
+ const menu=document.getElementById("mobile-menu"), overlay=document.getElementById("mobile-overlay"), trigger=document.querySelector('#navbar button[onclick="toggleMobileMenu()"]');
+ if(!menu||!overlay||!trigger)return;
+ installed=true;
+ trigger.setAttribute("aria-controls",menu.id);
+ trigger.setAttribute("aria-haspopup","dialog");
+ menu.setAttribute("role","dialog");menu.setAttribute("aria-label","Menú principal");
+ const focusables=()=>Array.from(menu.querySelectorAll("button,a[href],summary,[tabindex]")).filter(el=>!el.disabled&&el.tabIndex!==-1&&el.getClientRects().length>0);
+ let wasOpen=false,previousFocus=null;
+ function sync(){
+  const open=menu.classList.contains("open");
+  trigger.setAttribute("aria-expanded",String(open));menu.inert=!open;menu.setAttribute("aria-hidden",String(!open));
+  overlay.setAttribute("aria-hidden","true");
+  if(open){menu.setAttribute("aria-modal","true");document.documentElement.classList.add("wl-menu-open");if(!wasOpen){previousFocus=document.activeElement;focusables()[0]?.focus();}}
+  else{menu.removeAttribute("aria-modal");document.documentElement.classList.remove("wl-menu-open");if(wasOpen&&previousFocus instanceof HTMLElement&&previousFocus.getClientRects().length)previousFocus.focus();}
+  wasOpen=open;
+ }
+ new MutationObserver(sync).observe(menu,{attributes:true,attributeFilter:["class"]});
+ menu.addEventListener("keydown",e=>{
+  if(!menu.classList.contains("open"))return;
+  if(e.key==="Escape"){e.preventDefault();window.toggleMobileMenu();return;}
+  if(e.key!=="Tab")return;
+  const items=focusables();if(!items.length){e.preventDefault();return;}
+  if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items.at(-1).focus();}
+  else if(!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0].focus();}
+ });
+ const wide=matchMedia("(min-width:1280px)");
+ wide.addEventListener("change",e=>{if(e.matches&&menu.classList.contains("open")){menu.classList.remove("open");overlay.classList.remove("open");}});
+ function brand(){const logo=document.getElementById("wl-mobile-logo"),nav=document.getElementById("nav-logo"),title=document.getElementById("wl-mobile-title");const name=window.tenantConfigGlobal?.nombre_institucion;if(title&&name)title.textContent=name;if(logo&&nav?.src&&!nav.src.includes("placehold.co")){logo.src=nav.src;logo.hidden=false;}}
+ window.addEventListener("tenantReady",brand);window.addEventListener("load",brand,{once:true});brand();sync();
+}
+function ready(){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else queueMicrotask(init);}
+window.addEventListener("tenantReady",ready);window.addEventListener("load",init,{once:true});ready();
+})();
+</script>
     <script src="wl-portal-seo.js" defer></script>
     <script src="wl-institute-portal.js" defer></script>
     <script src="wl-institute-demo.js" defer></script>
