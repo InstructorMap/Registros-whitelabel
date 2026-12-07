@@ -3,7 +3,8 @@ const topics:Record<string,string> = {
  paramedicos:"Argentina instituto formación paramédicos cursos certificación emergencias",
  socorrismo:"Argentina instituto capacitación socorrismo primeros auxilios certificados",
  salud:"Argentina academia capacitación emergencias salud cursos certificados",
- rescate:"Argentina instituto formación rescate medicina táctica cursos certificados"
+ rescate:"Argentina instituto formación rescate medicina táctica cursos certificados",
+ comunidades:"Argentina asociaciones comunidades jornadas paramédicos socorristas estudiantes instructores emergencias prehospitalarias"
 };
 const origins=new Set(["https://instructormap.github.io","https://remaep.com","https://www.remaep.com"]);
 Deno.serve(async (req:Request)=>{
@@ -38,10 +39,10 @@ Deno.serve(async (req:Request)=>{
   if(data?.action==="status")return reply({...status,key_configured:!!key});
   if(data?.action!=="search")return reply({state:"invalid_request"},400);
   const selected:unknown=Array.isArray(data.topics)?data.topics:[data.topic];
-  if(!Array.isArray(selected)||selected.length<1||selected.length>4||selected.some(t=>typeof t!=="string"||!Object.hasOwn(topics,t)))return reply({state:"invalid_request"},400);
+  if(!Array.isArray(selected)||selected.length<1||selected.length>5||selected.some(t=>typeof t!=="string"||!Object.hasOwn(topics,t)))return reply({state:"invalid_request"},400);
   const chosen=[...new Set<string>(selected)];
-  const topicWords:Record<string,string>={paramedicos:"paramédicos",socorrismo:'socorrismo OR "primeros auxilios"',salud:'"emergencias médicas" OR "formación en salud"',rescate:'rescate OR "medicina táctica"'};
-  const query=chosen.length===1?topics[chosen[0]]:"Argentina institutos capacitación cursos certificación ("+chosen.map(t=>topicWords[t]).join(" OR ")+")";
+  const topicWords:Record<string,string>={paramedicos:"paramédicos",socorrismo:'socorrismo OR "primeros auxilios"',salud:'"emergencias médicas" OR "formación en salud"',rescate:'rescate OR "medicina táctica"',comunidades:'asociaciones OR comunidades OR jornadas'};
+  const query=chosen.length===1?topics[chosen[0]]:chosen.includes("comunidades")?"Argentina (asociaciones OR comunidades OR jornadas) ("+chosen.filter(t=>t!=="comunidades").map(t=>topicWords[t]).join(" OR ")+")":"Argentina institutos capacitación cursos certificación ("+chosen.map(t=>topicWords[t]).join(" OR ")+")";
   const usageTopic=chosen.length===1?chosen[0]:"multiple";
   if(!key)return reply({state:"key_missing"});
   if(!status.allowed||!status.enabled)return reply({state:"disabled"});
