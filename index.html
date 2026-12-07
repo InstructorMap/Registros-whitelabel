@@ -441,6 +441,28 @@ html.wl-remaep-hero-buttons .wl-hero-art-ready:focus-visible{outline:3px solid #
 @media(max-width:639px){html.wl-remaep-hero-buttons .wl-hero-art-row{width:100%;align-items:flex-start;gap:9px}html.wl-remaep-hero-buttons .wl-hero-art-row>button{flex:0 0 auto;width:min(100%,390px)}}
 @media(prefers-reduced-motion:reduce){html.wl-remaep-hero-buttons .wl-hero-art-ready{transition:none!important;transform:none!important}}
 </style>
+<style id="wl-remaep-emblem-style">
+/* REMAEP: original institutional seal, one circular mount, reserved space. */
+html.wl-remaep-emblem #navbar{--wl-emblem-size:clamp(106px,9.4vw,130px);--wl-emblem-band:17px;min-height:calc(var(--wl-emblem-size) + 12px)!important;background:linear-gradient(to bottom,#fff 0%,#f8fafc calc(100% - var(--wl-emblem-band)),rgb(var(--wl-primary)) calc(100% - var(--wl-emblem-band)),rgb(var(--wl-primary)) 100%)!important;box-shadow:0 6px 18px #071d3920;overflow:visible;isolation:isolate}
+html.wl-remaep-emblem #navbar>.wl-emblem-row{min-height:calc(var(--wl-emblem-size) + 12px);padding-top:5px;padding-bottom:calc(var(--wl-emblem-band) + 5px);gap:clamp(10px,1.3vw,20px);overflow:visible}
+html.wl-remaep-emblem #navbar>.wl-emblem-row>div:nth-child(2){min-width:0}
+html.wl-remaep-emblem #navbar .wl-emblem-home{position:relative;display:flex;align-items:center;gap:12px;min-width:0;flex-shrink:0;align-self:stretch;outline-offset:5px;border-radius:8px}
+html.wl-remaep-emblem #navbar .wl-emblem-slot{position:relative!important;width:var(--wl-emblem-size)!important;height:calc(var(--wl-emblem-size) - 20px)!important;flex:0 0 var(--wl-emblem-size)!important;overflow:visible}
+html.wl-remaep-emblem #navbar .logo-arcada{position:absolute!important;left:0!important;top:0!important;width:var(--wl-emblem-size)!important;height:var(--wl-emblem-size)!important;border-radius:50%!important;border:2px solid #c4a25d!important;background:#fff!important;padding:5px;display:grid;place-items:center;box-shadow:0 8px 20px #081a3440!important;overflow:hidden;z-index:5;transform:none!important;transition:box-shadow .2s ease,filter .2s ease}
+html.wl-remaep-emblem #navbar .logo-arcada::before,html.wl-remaep-emblem #navbar .logo-arcada::after{content:none!important;display:none!important}
+html.wl-remaep-emblem #navbar .logo-arcada:hover{transform:none!important;filter:brightness(1.025);box-shadow:0 9px 22px #081a3450!important}
+html.wl-remaep-emblem #navbar #nav-logo{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:center;border-radius:50%!important;background:transparent!important;padding:0!important;display:block;image-rendering:auto}
+html.wl-remaep-emblem #navbar .wl-emblem-name{display:none;flex-direction:column;gap:3px;color:#102b46;line-height:1.15;min-width:0}
+html.wl-remaep-emblem #navbar .wl-emblem-name strong{font-size:clamp(18px,3vw,26px);letter-spacing:.075em;font-weight:900}
+html.wl-remaep-emblem #navbar .wl-emblem-name small{font-size:10px;font-weight:650;letter-spacing:.025em;color:#526478}
+html.wl-remaep-emblem #navbar>.wl-emblem-row>button{align-self:center;min-width:44px;min-height:44px}
+html.wl-remaep-emblem #navbar>.wl-emblem-row>.wl-emblem-home:focus-visible{outline:3px solid #b79149}
+html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;background:#c4a25d!important}
+@media(min-width:1280px) and (max-width:1399px){html.wl-remaep-emblem #navbar{--wl-emblem-size:112px}html.wl-remaep-emblem #navbar>.wl-emblem-row{gap:8px}}
+@media(max-width:1279px){html.wl-remaep-emblem #navbar{--wl-emblem-size:clamp(78px,12vw,112px);--wl-emblem-band:12px}html.wl-remaep-emblem #navbar .wl-emblem-name{display:flex}}
+@media(max-width:390px){html.wl-remaep-emblem #navbar{--wl-emblem-size:78px}html.wl-remaep-emblem #navbar .wl-emblem-home{gap:8px}html.wl-remaep-emblem #navbar .wl-emblem-name small{font-size:9px}html.wl-remaep-emblem #navbar>.wl-emblem-row{gap:8px;padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){html.wl-remaep-emblem #navbar .logo-arcada{transition:none!important}}
+</style>
 </head>
 <body class="min-h-screen flex flex-col font-sans">
 
@@ -4573,6 +4595,15 @@ function ready(){if(document.readyState==="loading")document.addEventListener("D
 function apply(){if(installed||window.tenantSlugActivo!=="remaep"||!window.tenantConfigGlobal)return;const first=document.getElementById(buttons[0][0]);if(!first)return;installed=true;document.documentElement.classList.add("wl-remaep-hero-buttons");first.parentElement.classList.add("wl-hero-art-row");for(const [id,label,path,backup] of buttons){const b=document.getElementById(id);if(!b)continue;const img=new Image();img.onload=()=>{b.style.backgroundImage='url("'+img.src+'")';b.setAttribute("aria-label",label);b.classList.add("wl-hero-art-ready");};img.onerror=()=>{if(!img.src.startsWith("data:"))img.src="data:image/webp;base64,"+backup;};img.src=new URL(path,location.href).href;}}
 function ready(){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",apply,{once:true});else queueMicrotask(apply);}
 window.addEventListener("tenantReady",ready);window.addEventListener("load",apply,{once:true});ready();})();
+</script>
+<script id="wl-remaep-emblem-init">
+(()=>{"use strict";let applied=false;
+function apply(){if(applied||window.tenantSlugActivo!=="remaep"||!window.tenantConfigGlobal)return;const nav=document.getElementById("navbar"),logo=document.getElementById("nav-logo"),mount=logo?.closest(".logo-arcada"),slot=mount?.parentElement,home=slot?.parentElement,row=home?.parentElement;if(!nav||!row||!nav.contains(row))return;
+applied=true;row.classList.add("wl-emblem-row");slot.classList.add("wl-emblem-slot");home.classList.add("wl-emblem-home");home.setAttribute("role","button");home.setAttribute("tabindex","0");home.setAttribute("aria-label","REMAEP · Volver al inicio");home.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();home.click();}});
+const brand=document.createElement("span");brand.className="wl-emblem-name";const title=document.createElement("strong"),subtitle=document.createElement("small");title.textContent="REMAEP";subtitle.textContent="Registro privado profesional";brand.append(title,subtitle);home.append(brand);
+document.documentElement.classList.add("wl-remaep-emblem");}
+function ready(){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",apply,{once:true});else queueMicrotask(apply);}window.addEventListener("tenantReady",ready);window.addEventListener("load",apply,{once:true});ready();
+})();
 </script>
 </body>
 </html>
