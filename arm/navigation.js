@@ -2,7 +2,7 @@
 "use strict";
 const el=id=>document.getElementById(id);
 const dashboard=el("dashboard"),nav=el("arm-navigation"),global=el("arm-global-project"),note=el("arm-global-note");
-const targets={"inicio":"metrics-project","regulus":"plan-project","atlas":"atlas-project","orion":"orion-project","hermes":"hermes-project","iris":"iris-project","equipo":"project-filter"};
+const targets={"inicio":"metrics-project","regulus":"plan-project","atlas":"atlas-project","orion":"orion-project","hermes":"hermes-project","iris":"iris-project","midas":"midas-project","equipo":"project-filter"};
 let active="inicio",project="remaep",signature="";
 function sync(force=false){if(dashboard.hidden)return;const base=el("metrics-project");const options=[...base.options];if(!options.length)return;const sig=options.map(o=>o.value+":"+o.textContent).join("|");if(sig!==signature||!global.options.length){signature=sig;global.replaceChildren();for(const item of options){const o=document.createElement("option");o.value=item.value;o.textContent=item.textContent;global.append(o);}if(!options.some(o=>o.value===project))project=options[0].value;global.value=project;}
  const section=document.querySelector('[data-module="'+active+'"]'),id=targets[active],select=id?el(id):null;note.textContent="";
