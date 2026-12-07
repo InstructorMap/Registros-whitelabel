@@ -3706,7 +3706,7 @@
             if (btn) { btn.disabled = true; btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>'; lucide.createIcons(); }
 
             try {
-                const {data: rows,error}=await window.db.rpc('wl_public_credentials',{p_tenant:window.currentTenantId,p_term:term});
+                const {data: rows,error}=await window.db.rpc('wl_public_search_credentials',{p_tenant:window.currentTenantId,p_term:term});
                 if(error)throw error;
                 const carnetsDelProfesional=(rows||[]).filter(x=>x.estado_legal==='ACTIVO');
                 const data=carnetsDelProfesional[0]||null;
@@ -3719,7 +3719,7 @@
                 document.getElementById('res-foto').src = data.foto_perfil_url || `https://ui-avatars.com/api/?name=${encodeURIComponent((data.nombres || '') + ' ' + (data.apellidos || ''))}&background=0f172a&color=d4af37&size=200`;
                 document.getElementById('res-cat').innerText = `CREDENCIAL ACTIVA · CATEGORÍA ${data.categoria || '—'}`;
                 document.getElementById('res-profesion').innerText = data.profesion || '—';
-                document.getElementById('res-dni').innerText = 'Dato reservado';
+                document.getElementById('res-dni').innerText = /^\d{7,9}$/.test(term) ? term : 'Dato reservado';
                 document.getElementById('res-mat').innerText = data.matricula_oficial || data.numero_credencial || '—';
 
                 const nombreEl = document.getElementById('res-nombre');
