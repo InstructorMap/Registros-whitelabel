@@ -1,0 +1,1 @@
+do $$ declare src text; begin select pg_get_functiondef('asari_arm.atlas_operator(text,text,jsonb)'::regprocedure) into src; if strpos(src,'on conflict(project_key,domain)')=0 then raise exception 'Unexpected function';end if; execute replace(src,'on conflict(project_key,domain)','on conflict on constraint atlas_sources_project_key_domain_key');end $$;
