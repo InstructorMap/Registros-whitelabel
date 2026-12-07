@@ -4173,6 +4173,41 @@
     <script src="wl-growth-intake-v1.js" defer></script>
     <script src="wl-analytics-v2.js" defer></script>
     <script src="wl-compact-home.js" defer></script>
+<style id="wl-home-photo-cards-style">
+.wl-compact-home .wl-home-card.wl-photo-ready{position:relative;overflow:hidden;padding:0 0 14px;gap:0;border-radius:16px;background:#fff;min-height:0;box-shadow:0 5px 20px #0b173013;text-align:left}
+.wl-compact-home .wl-home-card.wl-photo-ready .wl-card-photo{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:center;border-bottom:3px solid rgb(var(--wl-secondary));margin:0 0 12px}
+.wl-compact-home .wl-home-card.wl-photo-ready>svg,.wl-compact-home .wl-home-card.wl-photo-ready>i{display:none}
+.wl-compact-home .wl-home-card.wl-photo-ready>strong{padding:0 12px;font-size:clamp(.9rem,2.5vw,1.12rem);line-height:1.25;color:#172033}
+.wl-compact-home .wl-home-card.wl-photo-ready>span{padding:7px 12px 0;font-size:clamp(.78rem,2vw,.9rem);line-height:1.42;color:#475569}
+.wl-card-photo[hidden]{display:none!important}
+@media(max-width:420px){.wl-compact-home .wl-home-card.wl-photo-ready>strong,.wl-compact-home .wl-home-card.wl-photo-ready>span{padding-inline:10px}.wl-compact-home .wl-home-card.wl-photo-ready .wl-card-photo{margin-bottom:10px}}
+</style>
+<script id="wl-home-photo-cards">
+(()=>{"use strict";
+const photos={"seccion-inscripcion":"soy-profesional.webp","seccion-convenios-b2b":"soy-institucion.webp","seccion-verificacion":"validar-matricula.webp","seccion-portafolio":"mi-legajo-digital.webp"};
+const base="https://instructormap.github.io/Registros-whitelabel/";
+let observer;
+function attach(){
+ if(window.tenantSlugActivo!=="remaep")return;
+ const nav=document.querySelector(".wl-home-access");if(!nav)return;
+ for(const [section,file] of Object.entries(photos)){
+  const card=nav.querySelector('[data-cta="home-'+section+'"]');if(!card||card.dataset.wlPhotoAttached)return void 0;
+ }
+ for(const [section,file] of Object.entries(photos)){
+  const card=nav.querySelector('[data-cta="home-'+section+'"]');
+  card.dataset.wlPhotoAttached="true";
+  const image=document.createElement("img");image.className="wl-card-photo";image.alt="";image.width=800;image.height=450;image.decoding="async";image.loading="lazy";image.hidden=true;
+  image.addEventListener("load",()=>{image.hidden=false;card.classList.add("wl-photo-ready");},{once:true});
+  image.addEventListener("error",()=>{image.remove();card.classList.remove("wl-photo-ready");},{once:true});
+  card.prepend(image);image.src=base+file;
+ }
+ observer?.disconnect();
+}
+function start(){const home=document.getElementById("seccion-inicio");if(!home)return;observer=new MutationObserver(attach);observer.observe(home,{childList:true,subtree:true});attach();}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
+window.addEventListener("tenantReady",attach);window.addEventListener("load",attach,{once:true});
+})();
+</script>
     <script src="wl-service-routing.js" defer></script>
     <style id="wl-mobile-v31-style">
 html.wl-menu-open{overflow:hidden}
