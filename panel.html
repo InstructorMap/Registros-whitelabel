@@ -314,6 +314,7 @@
 
                 <div class="px-2 py-2 text-[9px] font-bold text-wlSecondary uppercase tracking-widest mt-6">Red Judicial (B2B)</div>
                 <button onclick="showTab('preautorizaciones')" id="nav-preautorizaciones" class="sidebar-link w-full" style="display:none"><i data-lucide="clipboard-check" class="w-4 h-4"></i> Inscripciones preautorizadas</button>
+                <button onclick="showTab('crm-institutos')" id="nav-crm-institutos" class="sidebar-link w-full" style="display:none"><i data-lucide="users-round" class="w-4 h-4"></i> Prospectos institucionales</button>
                 <button onclick="showTab('convenios')" id="nav-convenios" class="sidebar-link w-full"><i data-lucide="scale" class="w-4 h-4"></i> Solicitudes de Entidades</button>
 
                 <div class="px-2 py-2 text-[9px] font-bold text-slate-500 uppercase tracking-widest mt-6">Sistema</div>
@@ -393,6 +394,7 @@
             </div>
 
             <!-- INSCRIPCIONES PREAUTORIZADAS -->
+            <div id="view-crm-institutos" class="tab-content space-y-4"><div class="glass-card p-4 md:p-6 space-y-4"><h3 class="font-bold text-xl text-white">Prospectos institucionales</h3><p class="text-sm text-slate-300">Consultas recibidas con autorización de contacto. No constituyen convenios firmados.</p><div class="grid grid-cols-1 md:grid-cols-3 gap-3"><label class="text-sm text-slate-200">Buscar institución o responsable<input id="wl-crm-search" class="block w-full mt-1 p-3 rounded-lg border border-slate-500 bg-slate-900 text-white" maxlength="120" placeholder="Buscar"></label><label class="text-sm text-slate-200">Estado<select id="wl-crm-filter" class="block w-full mt-1 p-3 rounded-lg border border-slate-500 bg-slate-900 text-white"><option value="todos">Todos</option><option value="nuevo">Nuevo</option><option value="contactado">Contactado</option><option value="propuesta">Propuesta</option><option value="adherido">Adherido</option><option value="cerrado">Cerrado</option></select></label><button id="wl-crm-refresh" type="button" class="self-end rounded-lg bg-blue-700 text-white font-bold p-3">Buscar / actualizar</button></div><p id="wl-crm-status" class="text-sm text-slate-200" role="status" aria-live="polite"></p><div id="wl-crm-list" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div><div class="flex gap-3"><button id="wl-crm-prev" type="button" class="border border-slate-500 text-white rounded-lg p-2 disabled:opacity-40">Anterior</button><button id="wl-crm-next" type="button" class="border border-slate-500 text-white rounded-lg p-2 disabled:opacity-40">Siguiente</button></div></div></div>
             <div id="view-preautorizaciones" class="tab-content space-y-6">
                 <div class="glass-card p-6 space-y-4">
                     <h3 class="font-bold text-lg text-white">Nueva preautorización</h3>
@@ -1060,6 +1062,41 @@
         const MAX_DIPLOMAS = 30;
 
         let adminUser = null;
+        const wlCrm=(()=>{
+            const el=id=>document.getElementById('wl-crm-'+id);
+            const allowed=()=>!!adminUser&&['superadmin','director'].includes(adminUser.rol)&&!!window.currentTenantId;
+            let offset=0,seq=0;
+            const labels={nuevo:'Nuevo',contactado:'Contactado',propuesta:'Propuesta',adherido:'Adherido',cerrado:'Cerrado',certificados:'Certificados digitales',visibilidad:'Visibilidad institucional',ambos:'Ambos servicios',informacion:'Información general'};
+            function reset(){seq++;offset=0;el('list').replaceChildren();el('status').textContent='';el('search').value='';el('filter').value='todos';el('prev').disabled=true;el('next').disabled=true;}
+            function card(row){
+                const a=document.createElement('article');a.className='rounded-xl border border-slate-600 bg-slate-900 p-4 space-y-2 text-slate-100 break-words';
+                const h=document.createElement('h4');h.className='font-bold text-lg text-white';h.textContent=row.institution;a.append(h);
+                for(const [label,value] of [['Responsable',row.contact_name],['Interés',labels[row.interest]||row.interest],['Estado',labels[row.status]||row.status],['Contacto',row.contact_value],['Recibido',new Date(row.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})]]){
+                    const p=document.createElement('p');p.className='text-sm';p.textContent=label+': '+(value||'—');a.append(p);
+                }
+                const link=document.createElement('a');link.className='inline-flex rounded-lg border border-slate-500 px-3 py-2 text-white font-semibold';
+                if(row.contact_kind==='whatsapp'&&/^\+?[0-9]{8,15}$/.test(row.contact_value)){link.href='https://wa.me/'+row.contact_value.replace(/\D/g,'');link.textContent='Abrir WhatsApp';link.target='_blank';link.rel='noopener noreferrer';a.append(link);}
+                else if(row.contact_kind==='email'&&/^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(row.contact_value)){link.href='mailto:'+row.contact_value;link.textContent='Redactar correo';a.append(link);}
+                return a;
+            }
+            async function load(){
+                if(!allowed())return reset();
+                const n=++seq,tenant=window.currentTenantId;el('list').replaceChildren();el('status').textContent='Cargando consultas…';el('prev').disabled=true;el('next').disabled=true;
+                try{
+                    const {data,error}=await window.db.rpc('wl_crm_leads_list',{p_tenant:tenant,p_status:el('filter').value,p_search:el('search').value.trim(),p_offset:offset});
+                    if(n!==seq||tenant!==window.currentTenantId||!allowed())return;
+                    if(error)throw error;
+                    const items=Array.isArray(data?.items)?data.items:[],total=Number(data?.total)||0;
+                    items.forEach(row=>el('list').append(card(row)));
+                    el('status').textContent=total?('Mostrando '+(offset+1)+'–'+(offset+items.length)+' de '+total+' consultas'):'No hay prospectos para esta búsqueda.';
+                    el('prev').disabled=offset===0;el('next').disabled=offset+items.length>=total;
+                }catch{if(n===seq)el('status').textContent='No se pudieron consultar los prospectos. Verificá tus permisos o volvé a intentar.';}
+            }
+            el('refresh').onclick=()=>{offset=0;load();};el('filter').onchange=()=>{offset=0;load();};el('search').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();offset=0;load();}};
+            el('prev').onclick=()=>{offset=Math.max(0,offset-50);load();};el('next').onclick=()=>{offset+=50;load();};
+            return {allowed,reset,load};
+        })();
+
         let padronCompleto = [];
         let datosExcel = [];
         let itemDossierActual = null;
@@ -1259,7 +1296,9 @@
             
             adminUser = rolData;
             preaut.reset();
+            wlCrm.reset();
             document.getElementById('nav-preautorizaciones').style.display = preaut.allowed() ? 'flex' : 'none';
+            document.getElementById('nav-crm-institutos').style.display = wlCrm.allowed() ? 'flex' : 'none';
             document.getElementById('header-user-role').textContent = `${rolData.nombres || 'User'} (${rolData.rol})`;
             document.getElementById('login-screen').style.display = 'none';
 
@@ -1324,7 +1363,9 @@
             await window.db.auth.signOut(); 
             adminUser = null;
             preaut.reset();
+            wlCrm.reset();
             document.getElementById('nav-preautorizaciones').style.display = 'none';
+            document.getElementById('nav-crm-institutos').style.display = 'none';
             if (redirect) {
                 document.getElementById('login-email').value = '';
                 document.getElementById('login-password').value = '';
@@ -1351,6 +1392,8 @@
         // 5. NAVEGACIÓN Y DASHBOARD
         // ==========================================
         function showTab(id) {
+            if (id === 'crm-institutos' && !wlCrm.allowed()) return;
+            if (id !== 'crm-institutos') wlCrm.reset();
             if (id === 'preautorizaciones' && !preaut.allowed()) return;
             if (id !== 'preautorizaciones') preaut.clear();
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -1362,7 +1405,8 @@
             const titles = { 
                 'dashboard':'Dashboard Estadístico', 
                 'solicitudes':'Bandeja de CRM',
-                'preautorizaciones':'Inscripciones preautorizadas', 
+                'preautorizaciones':'Inscripciones preautorizadas',
+                'crm-institutos':'CRM · Prospectos institucionales', 
                 'auditoria':'Auditoría Comité', 
                 'padron':'Padrón Nacional', 
                 'aliados':'Gestión de Aliados', 
@@ -1387,6 +1431,7 @@
             if(id === 'dashboard') actualizarDashboard();
             if(id === 'solicitudes') cargarSolicitudes();
             if(id === 'preautorizaciones') preaut.load();
+            if(id === 'crm-institutos') wlCrm.load();
             if(id === 'auditoria') cargarAuditoria();
             if(id === 'padron') cargarPadron();
             if(id === 'aliados') cargarAliadosPanel();
