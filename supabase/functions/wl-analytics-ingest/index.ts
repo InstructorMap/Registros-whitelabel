@@ -1,8 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 const origins=new Set(["https://remaep.com","https://www.remaep.com"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const types=new Set(["page_view","section_view","cta_click","heartbeat"]);
-const sections=new Set(["inicio","institucional","verificacion","tracking","mapa","categorias","comite","portal-divulgacion","biblioteca","portafolio","inscripcion","convenios-b2b","aranceles","red-empresas","alianzas-estrategicas","auditoria","institutos"]);
+const types=new Set(["page_view","section_view","cta_click","heartbeat","form_start","form_complete"]);
+const sections=new Set(["inicio","institucional","verificacion","tracking","mapa","categorias","comite","portal-divulgacion","biblioteca","portafolio","inscripcion","convenios-b2b","aranceles","red-empresas","alianzas-estrategicas","auditoria","institutos","inscripcion-paso-2","inscripcion-paso-3","inscripcion-error"]);
 Deno.serve(async req=>{
  const origin=req.headers.get("origin")||"";
  if(!origins.has(origin)) return new Response(null,{status:403});
@@ -15,6 +15,8 @@ Deno.serve(async req=>{
  const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
  const b=JSON.parse(new TextDecoder().decode(bytes));
  if(!b||typeof b!=="object"||![b.visitor,b.session,b.event].every(x=>typeof x==="string"&&uuid.test(x))||!types.has(b.type)||!sections.has(b.section)) return new Response(null,{status:400,headers});
+ if((b.type==="form_start"||b.type==="form_complete")&&b.section!=="inscripcion")return new Response(null,{status:400,headers});
+ if(b.section.startsWith("inscripcion-")&&!(b.section==="inscripcion-error"?b.type==="cta_click":b.type==="section_view"))return new Response(null,{status:400,headers});
  const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
  const {data:t,error:e}=await db.from("saas_tenants").select("id").eq("slug","remaep").eq("activo",true).single();
  if(e||!t)return new Response(null,{status:503,headers});

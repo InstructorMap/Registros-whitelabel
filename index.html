@@ -2027,7 +2027,7 @@
             const generalMode = !trackingMode && !hash.has('preautorizacion') && new URLSearchParams(location.search).get('preautorizadas')==='1';
             const mode = trackingMode || generalMode || hash.has('preautorizacion');
             let token = (trackingMode ? hash.get('seguimiento_preautorizado') : hash.get('preautorizacion')) || '';
-            if (mode) history.replaceState(null, '', location.pathname + location.search);
+            if (mode) { document.documentElement.dataset.wlSpecialRegistration='1'; history.replaceState(null, '', location.pathname + location.search); }
             const el = id => document.getElementById(id);
             let auth = null, submitting = false;
             const cantidad=()=>generalMode?Number(auth?.cantidad||0):(auth?.cursos?.length||0);
@@ -3550,6 +3550,7 @@
             document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
             const target = document.getElementById('step-' + paso);
             if (target) target.classList.add('active');
+            if (!wlPreaut.mode && (paso===2 || paso===3)) window.dispatchEvent(new Event('wl-enrollment-step-'+paso));
             for (let i = 1; i <= 3; i++) {
                 const dot = document.getElementById('dot-' + i);
                 if (!dot) continue;
@@ -3658,6 +3659,7 @@
 
                 const { error } = await window.db.from('renmcycf_solicitudes').insert([payload]);
                 if (error) throw error;
+                window.dispatchEvent(new Event('wl-enrollment-complete'));
 
                 btn.innerHTML = '<i data-lucide="check-circle" class="w-5 h-5"></i> ¡Expediente Enviado!';
                 btn.classList.remove('bg-wlSecondary');
@@ -3680,6 +3682,7 @@
 
             } catch (err) {
                 console.error(err);
+                window.dispatchEvent(new Event('wl-enrollment-error'));
                 alert('Hubo un error al enviar el expediente: ' + (err.message || 'Intente nuevamente.'));
                 btn.disabled = false;
                 btn.innerHTML = originalHTML;
@@ -4342,7 +4345,7 @@
             AOS.refresh();
         });
     </script>
-    <script src="wl-analytics.js" defer></script>
+    <script src="wl-analytics-v2.js" defer></script>
     <script src="wl-compact-home.js" defer></script>
     <script src="wl-service-routing.js" defer></script>
     <script src="wl-mobile-accessibility.js" defer></script>
