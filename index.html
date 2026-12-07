@@ -4277,7 +4277,87 @@ window.addEventListener("tenantReady",ready);window.addEventListener("load",init
 </script>
     <script src="wl-portal-seo.js" defer></script>
     <script src="wl-institute-portal.js" defer></script>
-    <script src="wl-institute-demo.js" defer></script>
+    <style id="wl-premium-demo-style">
+#wl-institute-demo{border:1px solid #b69b58;background:linear-gradient(135deg,#102944,#0a1b31);padding:clamp(16px,3vw,32px);color:#f6f8fc}
+#wl-institute-demo .demo-kicker{font-size:.75rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#ead19a}
+#wl-institute-demo .demo-steps{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+#wl-institute-demo .demo-steps span{font-size:.8rem;border:1px solid #6b829b;padding:7px 12px;border-radius:20px;color:#eef3f9}
+#wl-institute-demo .wl-demo-layout{grid-template-columns:minmax(220px,.85fr) minmax(0,1.6fr);align-items:start;gap:clamp(14px,3vw,28px)}
+#wl-institute-demo .demo-form-card{background:#0b1d32;border:1px solid #49637e;border-radius:14px;padding:16px}
+#wl-institute-demo .demo-form-card h3{font-size:1.1rem;font-weight:800;margin-bottom:4px}
+#wl-institute-demo .demo-hint{font-size:.79rem;color:#cbd8e7;line-height:1.5}
+#wl-institute-demo .demo-file{font-size:.8rem;padding:9px;min-height:48px}
+#wl-institute-demo .demo-file::file-selector-button{padding:7px 9px;background:#e7d6a2;border:0;color:#142943;font-weight:700;border-radius:4px;margin-right:6px}
+#wl-institute-demo .demo-logo-thumb{width:62px;height:62px;background:white;border:1px solid #d4ba77;border-radius:9px;object-fit:contain;padding:5px}
+#wl-institute-demo .demo-doc{position:relative;background:#faf9f3;color:#132b47;border:1px solid #d5bb79;box-shadow:0 12px 35px #0004;overflow:hidden;text-align:center;overflow-wrap:anywhere}
+#wl-institute-demo .demo-diploma{border-radius:8px;padding:clamp(10px,2vw,20px);background-image:repeating-linear-gradient(135deg,transparent 0 12px,#b8a16c10 13px 14px,transparent 15px 24px)}
+#wl-institute-demo .demo-inner{border:3px double #b99b53;padding:clamp(12px,2vw,24px);min-width:0}
+#wl-institute-demo .demo-band{background:#102c49;color:#fff;padding:12px 8px;border-bottom:3px solid #bd9a4a;display:flex;align-items:center;justify-content:center;gap:12px}
+#wl-institute-demo .demo-band img{width:52px;height:52px;object-fit:contain;background:white;border-radius:6px;padding:4px}
+#wl-institute-demo .demo-brand{font-size:clamp(.8rem,2vw,1.06rem);font-weight:800;letter-spacing:.05em}
+#wl-institute-demo .demo-sample{display:inline-block;margin:12px 0 6px;padding:3px 8px;border:1px solid #ad8434;background:#fff3d3;color:#684711;font-size:.64rem;font-weight:900;letter-spacing:.07em}
+#wl-institute-demo .demo-doc h3{font-family:Georgia,serif;font-size:clamp(1.3rem,3.5vw,2.1rem);font-weight:700;line-height:1.15;margin:8px 0;color:#122b48}
+#wl-institute-demo .demo-institute{font-size:clamp(.9rem,2.2vw,1.25rem);font-weight:800;line-height:1.3}
+#wl-institute-demo .demo-person{font-size:.87rem;margin:9px 0 3px;color:#47566b}
+#wl-institute-demo .demo-course{font-family:Georgia,serif;font-size:clamp(1.05rem,2.7vw,1.55rem);line-height:1.3;color:#122b48;display:block;padding:9px 0;border-block:1px solid #d1bb7f;margin:8px 0;font-weight:bold}
+#wl-institute-demo .demo-doc-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;text-align:left;margin-top:10px}
+#wl-institute-demo .demo-doc-foot small{display:block;font-size:.65rem;color:#4e6075;line-height:1.45}
+#wl-institute-demo .demo-qr{display:grid;place-items:center;width:138px;height:138px;padding:10px;background:white;border:1px solid #c5a65c;border-radius:7px;flex-shrink:0}
+#wl-institute-demo .demo-qr canvas,#wl-institute-demo .demo-qr img{max-width:100%;height:auto;image-rendering:pixelated}
+#wl-institute-demo .demo-credential{width:min(100%,310px);margin:auto;border-radius:15px}
+#wl-institute-demo .demo-credential .demo-card-body{padding:0 16px 16px}
+#wl-institute-demo .demo-credential .demo-qr{margin:12px auto 4px}
+#wl-institute-demo .demo-credential .demo-course{font-size:1.12rem}
+#wl-institute-demo .demo-verify-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:15px 0}
+#wl-institute-demo a.demo-button{display:inline-flex;align-items:center;justify-content:center;padding:12px 16px;min-height:48px;border-radius:8px;background:#e7d6a2;color:#10243b;font-weight:800;text-align:center;text-decoration:none}
+#wl-institute-demo a.demo-secondary{background:transparent;border:1px solid #a9b9cb;color:#fff}
+#wl-institute-demo .demo-value{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+#wl-institute-demo .demo-value article{background:#132c47;border:1px solid #526a83;padding:14px;border-radius:10px}
+#wl-institute-demo .demo-value strong{display:block;color:#edd79b;margin-bottom:5px}
+#wl-institute-demo .demo-value p{font-size:.83rem;color:#dce6f1}
+#wl-institute-demo .demo-close{background:#10243b;border:1px solid #b69b58;border-radius:14px;padding:clamp(16px,3vw,26px)}
+#wl-institute-demo .demo-close h3{font-weight:800;font-size:1.35rem;line-height:1.25;margin-bottom:8px}
+#wl-institute-demo [hidden]{display:none!important}
+@media(max-width:850px){#wl-institute-demo .wl-demo-layout{grid-template-columns:1fr}#wl-institute-demo .demo-value{grid-template-columns:1fr}#wl-institute-demo .demo-verify-actions>*{flex:1 1 100%}}
+</style>
+<script id="wl-institutional-premium-demo">
+(()=>{"use strict";let installed=false;
+const clean=(v,f)=>String(v||"").replace(/\s+/g," ").trim().slice(0,80)||f;
+const makeId=()=>{const b=new Uint8Array(6);crypto.getRandomValues(b);return "DEMO-"+Array.from(b,x=>x.toString(16).padStart(2,"0")).join("").toUpperCase();};
+const encode=d=>btoa(Array.from(new TextEncoder().encode(JSON.stringify(d)),b=>String.fromCharCode(b)).join("")).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+let qrPromise;
+function loadQR(){if(typeof window.QRCode==="function")return Promise.resolve();if(qrPromise)return qrPromise;qrPromise=new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";script.referrerPolicy="no-referrer";script.onload=()=>typeof window.QRCode==="function"?resolve():reject();script.onerror=reject;document.head.append(script);});return qrPromise;}
+function init(){
+ if(installed||window.tenantSlugActivo!=="remaep"||!window.tenantConfigGlobal||!document.documentElement.classList.contains("wl-b2b-pilot"))return;
+ const portal=document.querySelector(".wl-b2b-portal"),actions=portal?.querySelector(".wl-b2b-actions"),adhesion=actions?.querySelector(".wl-b2b-primary");if(!portal||!actions||!adhesion)return;
+ installed=true;const section=document.createElement("section");section.id="wl-institute-demo";section.className="wl-demo";section.setAttribute("aria-labelledby","wl-demo-heading");
+ const band='<div class="demo-band"><img data-official-logo alt="REMAEP" hidden><span class="demo-brand">REMAEP · Experiencia institucional</span><img data-demo-logo alt="Logo del instituto" hidden></div>';
+ const mark='<p class="demo-sample">MUESTRA · SIN VALIDEZ OFICIAL</p>';
+ const qr='<div class="demo-qr" aria-label="Código QR de la muestra"></div>';
+ section.innerHTML='<p class="demo-kicker">Experiencia institucional interactiva</p><h2 id="wl-demo-heading">Imaginá tu próxima capacitación con certificación verificable</h2><p>Personalizá el diploma y la credencial con tu identidad. Después escaneá el QR desde otro dispositivo y conocé el recorrido de validación.</p><p class="wl-demo-notice">Sin registro ni compromiso. Tu logo se procesa únicamente en este navegador. El QR comparte el nombre del instituto y curso de muestra; no contiene datos de alumnos ni otorga validez oficial.</p><div class="demo-steps"><span>01 · Personalizá</span><span>02 · Verificá</span><span>03 · Consultá implementación</span></div>'+
+ '<div class="wl-demo-layout"><div class="demo-form-card"><form class="wl-demo-form"><h3>Tu identidad, en segundos</h3><p class="demo-hint">No necesitás ingresar datos personales.</p><label>Logo de tu institución<input class="demo-file" name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label><img class="demo-logo-thumb" alt="Vista previa de tu logo" hidden><p class="demo-hint" id="wl-demo-logo-status" role="status">PNG, JPG o WebP · Hasta 2 MB</p><label>Nombre de tu institución<input name="instituto" maxlength="80" placeholder="Ej.: Instituto San Lorenzo" autocomplete="off"></label><label>Nombre del curso o capacitación<input name="curso" maxlength="80" placeholder="Ej.: Primeros auxilios" autocomplete="off"></label><label>Participante de muestra (opcional)<input name="participante" maxlength="60" placeholder="Participante de demostración" autocomplete="off"></label><p class="demo-hint">Usá un nombre ficticio. Este campo se muestra localmente y no se incluye en el QR.</p><button type="submit" data-cta="institutos-demo-actualizar">Actualizar muestra</button><button type="reset">Restablecer</button></form><p class="demo-hint" style="margin-top:14px">Los cambios se reflejan en la vista previa mientras escribís.</p></div>'+
+ '<div class="wl-demo-preview"><article class="demo-doc demo-diploma"><div class="demo-inner">'+band+mark+'<p class="demo-institute" data-demo="instituto"></p><h3>Certificado de formación</h3><p class="demo-person" data-demo="participante"></p><p class="demo-person">Capacitación de muestra</p><strong class="demo-course" data-demo="curso"></strong><div class="demo-doc-foot"><div><strong style="font-size:.78rem">Identidad institucional</strong><small>Identificador de muestra</small><small data-demo="id"></small><small>NO ES UN CERTIFICADO EMITIDO</small></div>'+qr+'</div></div></article>'+
+ '<article class="demo-doc demo-credential">'+band+'<div class="demo-card-body">'+mark+'<p class="demo-institute" data-demo="instituto"></p><h3>Credencial</h3><p class="demo-person" data-demo="participante"></p><strong class="demo-course" data-demo="curso"></strong>'+qr+'<small data-demo="id"></small><p style="font-size:.67rem;font-weight:800;margin-top:5px">NO ACREDITA MATRÍCULA NI FORMACIÓN</p></div></article></div></div>'+
+ '<div class="wl-demo-verify"><h3>Comprobá la experiencia de validación</h3><p>Escaneá cualquiera de los dos QR con otro teléfono, o abrí el validador desde este dispositivo. Vas a ver el instituto y la capacitación de la muestra que acabás de personalizar.</p><div class="demo-verify-actions"><a class="demo-button" id="wl-demo-open" target="_blank" rel="noopener noreferrer" data-cta="institutos-demo-verificar">Abrir validador de muestra</a><button type="button" id="wl-demo-copy">Copiar enlace de muestra</button></div><p class="demo-hint" id="wl-demo-qr-status" role="status"></p><p><a class="wl-demo-real" href="certificado.html?tenant=remaep">Validador real de certificados emitidos</a></p></div>'+
+ '<div class="demo-value"><article><strong>Identidad propia</strong><p>Tu marca sigue siendo protagonista en cada emisión.</p></article><article><strong>Confianza verificable</strong><p>Facilitá a tus egresados la comprobación de sus certificados.</p></article><article><strong>Próxima capacitación</strong><p>Evaluá implementar el sistema antes de tu próxima entrega de diplomas.</p></article></div>'+
+ '<div class="demo-close"><h3>¿Te imaginás entregar así los certificados de tu próximo curso?</h3><p>Conocé las condiciones del programa institucional y cómo adaptar el sistema a tu volumen de egresados.</p><div class="demo-verify-actions"><a class="demo-button" href="https://wa.me/5492213642475?text=Hola%20Marcelo%2C%20prob%C3%A9%20la%20experiencia%20institucional%20de%20REMAEP%20y%20quisiera%20conocer%20el%20programa." target="_blank" rel="noopener noreferrer" data-cta="institutos-demo-whatsapp">Quiero implementarlo · WhatsApp</a><a class="demo-button demo-secondary" id="wl-demo-adhesion" data-cta="institutos-demo-adhesion">Conocer condiciones de adhesión</a></div><p class="demo-hint">Asesoramiento personalizado, sin compromiso. No se genera una contratación ni un cobro.</p></div>';
+ const form=section.querySelector("form"),status=section.querySelector("#wl-demo-qr-status"),open=section.querySelector("#wl-demo-open");let logoUrl="",logoSeq=0,seq=0,timer,id=makeId(),previous="",link="";
+ section.querySelector("#wl-demo-adhesion").href=adhesion.href;
+ const official=window.tenantConfigGlobal.logo_url;if(official)for(const img of section.querySelectorAll("[data-official-logo]")){img.src=official;img.hidden=false;}
+ function showLogo(url){for(const img of section.querySelectorAll("[data-demo-logo],.demo-logo-thumb")){img.hidden=!url;if(url)img.src=url;else img.removeAttribute("src");}}
+ function clearLogo(){logoSeq++;if(logoUrl)URL.revokeObjectURL(logoUrl);logoUrl="";showLogo("");}
+ form.elements.logo.addEventListener("change",()=>{clearLogo();const file=form.elements.logo.files?.[0],n=logoSeq;const note=section.querySelector("#wl-demo-logo-status");if(!file){note.textContent="PNG, JPG o WebP · Hasta 2 MB";return;}if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>2097152){form.elements.logo.value="";note.textContent="Elegí un PNG, JPG o WebP de hasta 2 MB.";return;}const u=URL.createObjectURL(file);const img=new Image();img.onload=()=>{if(n!==logoSeq){URL.revokeObjectURL(u);return;}if(img.naturalWidth>6000||img.naturalHeight>6000){URL.revokeObjectURL(u);form.elements.logo.value="";note.textContent="La imagen supera las dimensiones permitidas.";return;}logoUrl=u;showLogo(u);note.textContent="Logo incorporado localmente.";};img.onerror=()=>{URL.revokeObjectURL(u);if(n===logoSeq){form.elements.logo.value="";note.textContent="No se pudo abrir esa imagen.";}};img.src=u;});
+ async function draw(n){try{await loadQR();if(n!==seq)return;for(const box of section.querySelectorAll(".demo-qr")){box.replaceChildren();new QRCode(box,{text:link,width:116,height:116,correctLevel:QRCode.CorrectLevel.L});}status.textContent="QR listo para escanear. La muestra no es una certificación real.";}catch{if(n===seq)status.textContent="No se pudo generar el QR. Podés abrir o copiar el enlace de muestra igualmente.";}}
+ function render(){const i=clean(form.elements.instituto.value,"Tu institución"),c=clean(form.elements.curso.value,"Tu capacitación"),person=clean(form.elements.participante.value,"Participante de demostración");const key=JSON.stringify([i,c]);if(key!==previous){id=makeId();previous=key;}for(const [k,v] of Object.entries({instituto:i,curso:c,participante:person,id}))for(const node of section.querySelectorAll('[data-demo="'+k+'"]'))node.textContent=v;
+ link="https://instructormap.github.io/Registros-whitelabel/validar-muestra.html#muestra="+encode({v:1,i,c,id});open.href=link;const n=++seq;clearTimeout(timer);for(const box of section.querySelectorAll(".demo-qr"))box.replaceChildren();status.textContent="Preparando QR…";timer=setTimeout(()=>draw(n),180);}
+ form.addEventListener("input",e=>{if(e.target!==form.elements.logo)render();});form.addEventListener("submit",e=>{e.preventDefault();render();});form.addEventListener("reset",()=>{clearLogo();previous="";section.querySelector("#wl-demo-logo-status").textContent="PNG, JPG o WebP · Hasta 2 MB";queueMicrotask(render);});
+ section.querySelector("#wl-demo-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(link);status.textContent="Enlace de muestra copiado.";}catch{status.textContent="Abrí el validador y copiá su dirección desde el navegador.";}});const launch=document.createElement("button");launch.type="button";launch.className="wl-b2b-secondary";launch.dataset.cta="institutos-abrir-demo";launch.textContent="Probar mi diploma y credencial";launch.addEventListener("click",()=>{form.elements.instituto.focus({preventScroll:true});section.scrollIntoView({block:"start",behavior:"auto"});});actions.insertBefore(launch,actions.firstChild);
+ const top=portal.querySelector(".wl-b2b-top");if(top)top.after(section);else portal.append(section);render();
+ if(location.hash==="#wl-institute-demo")requestAnimationFrame(()=>section.scrollIntoView({block:"start"}));
+}
+function ready(){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else queueMicrotask(init);}window.addEventListener("tenantReady",ready);window.addEventListener("load",init,{once:true});ready();
+})();
+</script>
     <script src="wl-institute-calculator.js" defer></script>
     <script src="wl-institute-interest.js" defer></script>
 </body>
