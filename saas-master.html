@@ -435,7 +435,7 @@
             background: rgba(6, 182, 212, 0.05);
         }
     </style>
-</head>
+<style>#wl-bi{background:#101b2e;color:#e2e8f0;overflow:hidden}#wl-bi h2{font-size:clamp(1.25rem,3vw,1.9rem);font-weight:800;color:#f8fafc}#wl-bi h3{font-size:1rem;font-weight:800;margin:24px 0 10px}.bi-accent{font-size:.72rem;letter-spacing:.1em;font-weight:800;color:#5eead4}.bi-muted{font-size:.85rem;color:#b8c7da;line-height:1.5;margin:8px 0}.bi-head,.bi-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}.bi-actions label{color:#cbd5e1;margin:0;min-width:110px}.bi-actions select{background:#172842;margin-top:4px}.bi-actions button{font:inherit;font-size:.8rem;font-weight:700;min-height:40px;padding:9px 13px;border:1px solid #54706e;border-radius:8px;background:#193a3e;color:#d1fae5}.bi-actions button:disabled{opacity:.45}.bi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}.bi-card,.bi-tenant{min-width:0;border:1px solid #354861;border-radius:10px;background:#182a42;padding:12px;overflow-wrap:anywhere}.bi-card strong{display:block;font-size:1.45rem;color:#f8fafc;font-variant-numeric:tabular-nums}.bi-card span,.bi-card small{display:block;color:#bbcadc;font-size:.78rem;line-height:1.45}.bi-card small{margin-top:6px}.bi-tenants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}.bi-tenant h4{font-weight:800;font-size:1rem}.bi-tenant dl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:.82rem}.bi-tenant dt{color:#bbcadc}.bi-tenant dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.bi-tenant summary{cursor:pointer;color:#5eead4;margin:12px 0;font-size:.85rem}#wl-bi [hidden]{display:none!important}@media(max-width:520px){#wl-bi{margin:8px!important;padding:12px!important}.bi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bi-actions{width:100%}}</style></head>
 <body>
 
     <!-- PANTALLA 1: LOGIN MAESTRO -->
@@ -508,7 +508,7 @@
         </header>
 
         <!-- CONTENIDO PRINCIPAL -->
-        <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4">
+        <section id="wl-bi" class="glass-panel" style="margin:16px;padding:20px" aria-labelledby="bi-title"><header class="bi-head"><div><p class="bi-accent">ASARI · INTELIGENCIA EJECUTIVA</p><h2 id="bi-title">Rendimiento del ecosistema</h2><p class="bi-muted">Indicadores consolidados y comparativas</p></div><div class="bi-actions"><label for="bi-days">Período<select id="bi-days"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="90">90 días</option></select></label><button type="button" id="bi-refresh">Actualizar</button><button type="button" id="bi-export" disabled>Exportar CSV</button></div></header><p id="bi-note" class="bi-muted" role="status">Iniciá sesión para consultar indicadores.</p><div id="bi-content" hidden><div id="bi-kpis" class="bi-grid"></div><h3>Comparación con el período anterior</h3><div id="bi-comparison" class="bi-grid"></div><h3>Detalle por registro · base compartida</h3><div id="bi-tenants" class="bi-tenants"></div><h3>ARM · Actividad comercial</h3><div id="bi-arm" class="bi-grid"></div><h3>Analytics y embudo · piloto REMAEP</h3><p id="bi-funnel-note" class="bi-muted"></p><div id="bi-funnel" class="bi-grid"></div><h3>Fuentes independientes · no sumar a la base local</h3><div id="bi-external" class="bi-grid"></div><h3>Alertas de gestión y cobertura</h3><div id="bi-alerts" class="bi-grid"></div></div></section><main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4">
             
             <!-- PANEL IZQUIERDO: FORMULARIO DE ALTA / EDICIÓN -->
             <section class="lg:col-span-4">
@@ -916,12 +916,14 @@
             document.getElementById('dashboard-screen').classList.remove('hidden');
             document.getElementById('header-user').innerText = email.toUpperCase();
             cargarTenants();
+            window.wlExecutiveBI?.load(db);
             agregarLog('sesión maestra iniciada');
             agregarLog('cargando clientes registrados...');
         }
 
         async function cerrarSesion() {
             if (!confirm('¿Cerrar sesión maestra?')) return;
+            window.wlExecutiveBI?.clear();
             try { await db.auth.signOut(); } catch (err) { console.warn(err); }
             
             document.getElementById('dashboard-screen').classList.add('hidden');
@@ -1788,5 +1790,6 @@
     </script>
 
 <script src="payhub.js" defer></script>
+<script src="wl-executive-bi-v1.js" defer></script>
 </body>
 </html>
