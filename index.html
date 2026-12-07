@@ -4196,7 +4196,7 @@ function attach(){
  for(const [section,file] of Object.entries(photos)){
   const card=nav.querySelector('[data-cta="home-'+section+'"]');
   card.dataset.wlPhotoAttached="true";
-  const image=document.createElement("img");image.className="wl-card-photo";image.alt="";image.width=800;image.height=450;image.decoding="async";image.loading="lazy";image.hidden=true;
+  const image=document.createElement("img");image.className="wl-card-photo";image.alt="";image.width=800;image.height=450;image.decoding="async";image.loading="eager";image.hidden=true;
   image.addEventListener("load",()=>{image.hidden=false;card.classList.add("wl-photo-ready");},{once:true});
   image.addEventListener("error",()=>{image.remove();card.classList.remove("wl-photo-ready");},{once:true});
   card.prepend(image);image.src=base+file;
