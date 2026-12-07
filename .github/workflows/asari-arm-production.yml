@@ -1,0 +1,39 @@
+name: ARM production maintenance
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '31 9 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/asari-arm-production.yml']
+permissions:
+  id-token: write
+  contents: read
+concurrency:
+  group: asari-arm-production
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run scoped ARM worker
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.parse
+          url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']
+          sep='&' if '?' in url else '?'
+          req=urllib.request.Request(url+sep+urllib.parse.urlencode({'audience':'asari-arm-production-v1'}),headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with urllib.request.urlopen(req,timeout=15) as r:
+              token=json.load(r)['value']
+          req=urllib.request.Request('https://udvpgthitdxtkicenits.supabase.co/functions/v1/asari-arm-production-worker',method='POST',data=b'{}',headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+          try:
+              with urllib.request.urlopen(req,timeout=100) as r:
+                  result=json.load(r)
+          except Exception:
+              raise SystemExit('ARM worker unavailable or authorization rejected')
+          print(json.dumps({k:result.get(k) for k in ('state','metrics','research','new_findings')}))
+          if result.get('state') not in ('completed','partial','already_ran','paused'):
+              raise SystemExit('ARM worker did not complete')
+          PY
