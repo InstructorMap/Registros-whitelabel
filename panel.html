@@ -118,6 +118,13 @@
         #view-preautorizaciones #preaut-cursos > div > div { min-width: 0; }
         #view-preautorizaciones #preaut-code, #view-preautorizaciones #preaut-link { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
     </style>
+<style>
+.wl-crm-board{display:flex;gap:12px;overflow-x:auto;max-width:100%;padding:4px 0 12px;align-items:flex-start;overscroll-behavior-x:contain}
+.wl-crm-column{flex:0 0 270px;max-width:88vw;min-width:0;border:1px solid #475569;border-radius:12px;padding:10px;background:#182538;display:grid;gap:10px}
+.wl-crm-control{display:block;width:100%;min-height:44px;background:#0f172a;color:#f8fafc;border:1px solid #64748b;border-radius:8px;padding:8px;margin-top:4px;font-size:14px}
+.wl-crm-btn{min-height:44px;width:100%;border-radius:8px;color:white;font-weight:700;font-size:13px;padding:8px}.wl-crm-btn:disabled{opacity:.5;cursor:not-allowed}
+.wl-crm-card :focus-visible{outline:2px solid #e7d6a2;outline-offset:2px}
+</style>
 </head>
 <body class="h-screen flex overflow-hidden">
     <!-- LOGIN -->
@@ -394,7 +401,7 @@
             </div>
 
             <!-- INSCRIPCIONES PREAUTORIZADAS -->
-            <div id="view-crm-institutos" class="tab-content space-y-4"><div class="glass-card p-4 md:p-6 space-y-4"><h3 class="font-bold text-xl text-white">Prospectos institucionales</h3><p class="text-sm text-slate-300">Consultas recibidas con autorización de contacto. No constituyen convenios firmados.</p><div class="grid grid-cols-1 md:grid-cols-3 gap-3"><label class="text-sm text-slate-200">Buscar institución o responsable<input id="wl-crm-search" class="block w-full mt-1 p-3 rounded-lg border border-slate-500 bg-slate-900 text-white" maxlength="120" placeholder="Buscar"></label><label class="text-sm text-slate-200">Estado<select id="wl-crm-filter" class="block w-full mt-1 p-3 rounded-lg border border-slate-500 bg-slate-900 text-white"><option value="todos">Todos</option><option value="nuevo">Nuevo</option><option value="contactado">Contactado</option><option value="propuesta">Propuesta</option><option value="adherido">Adherido</option><option value="cerrado">Cerrado</option></select></label><button id="wl-crm-refresh" type="button" class="self-end rounded-lg bg-blue-700 text-white font-bold p-3">Buscar / actualizar</button></div><p id="wl-crm-status" class="text-sm text-slate-200" role="status" aria-live="polite"></p><div id="wl-crm-list" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div><div class="flex gap-3"><button id="wl-crm-prev" type="button" class="border border-slate-500 text-white rounded-lg p-2 disabled:opacity-40">Anterior</button><button id="wl-crm-next" type="button" class="border border-slate-500 text-white rounded-lg p-2 disabled:opacity-40">Siguiente</button></div></div></div>
+            <div id="view-crm-institutos" class="tab-content space-y-4"><div class="glass-card p-4 md:p-6 space-y-4"><h3 class="font-bold text-xl text-white">Prospectos institucionales</h3><p class="text-sm text-slate-300">Consultas recibidas con autorización de contacto. No constituyen convenios firmados.</p><div class="grid grid-cols-1 md:grid-cols-3 gap-3"><label class="text-sm text-slate-200">Buscar institución o responsable<input id="wl-crm-search" class="block w-full mt-1 p-3 rounded-lg border border-slate-500 bg-slate-900 text-white" maxlength="120" placeholder="Buscar"></label><label class="text-sm text-slate-200">Estado<select id="wl-crm-filter" class="block w-full mt-1 p-3 rounded-lg border border-slate-500 bg-slate-900 text-white"><option value="todos">Todos</option><option value="nuevo">Nuevo</option><option value="contactado">Contactado</option><option value="propuesta">Propuesta</option><option value="adherido">Adherido</option><option value="cerrado">Cerrado</option></select></label><button id="wl-crm-refresh" type="button" class="self-end rounded-lg bg-blue-700 text-white font-bold p-3">Buscar / actualizar</button></div><p id="wl-crm-status" class="text-sm text-slate-200" role="status" aria-live="polite"></p><div id="wl-crm-list" class="wl-crm-board"></div><div class="flex gap-3"><button id="wl-crm-prev" type="button" class="border border-slate-500 text-white rounded-lg p-2 disabled:opacity-40">Anterior</button><button id="wl-crm-next" type="button" class="border border-slate-500 text-white rounded-lg p-2 disabled:opacity-40">Siguiente</button></div></div></div>
             <div id="view-preautorizaciones" class="tab-content space-y-6">
                 <div class="glass-card p-6 space-y-4">
                     <h3 class="font-bold text-lg text-white">Nueva preautorización</h3>
@@ -1065,30 +1072,55 @@
         const wlCrm=(()=>{
             const el=id=>document.getElementById('wl-crm-'+id);
             const allowed=()=>!!adminUser&&['superadmin','director'].includes(adminUser.rol)&&!!window.currentTenantId;
-            let offset=0,seq=0;
-            const labels={nuevo:'Nuevo',contactado:'Contactado',propuesta:'Propuesta',adherido:'Adherido',cerrado:'Cerrado',certificados:'Certificados digitales',visibilidad:'Visibilidad institucional',ambos:'Ambos servicios',informacion:'Información general'};
-            function reset(){seq++;offset=0;el('list').replaceChildren();el('status').textContent='';el('search').value='';el('filter').value='todos';el('prev').disabled=true;el('next').disabled=true;}
+            const stages=['nuevo','contactado','propuesta','adherido','cerrado'];
+            const labels={nuevo:'Nuevo',contactado:'Contactado',propuesta:'Propuesta enviada',adherido:'Instituto adherido',cerrado:'Cerrado',certificados:'Certificados digitales',visibilidad:'Visibilidad institucional',ambos:'Ambos servicios',informacion:'Información general'};
+            let offset=0,seq=0,busy=false;
+            function reset(){seq++;offset=0;busy=false;el('list').replaceChildren();el('status').textContent='';el('search').value='';el('filter').value='todos';el('prev').disabled=true;el('next').disabled=true;}
+            const current=(n,t)=>n===seq&&t===window.currentTenantId&&allowed();
+            const date=v=>new Date(v).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'});
+            async function stageRpc(t,op,row,target=null,note=''){
+                const {data,error}=await window.db.rpc('wl_crm_lead_stage',{p_tenant:t,p_op:op,p_lead:row.id,p_expected:row.status,p_target:target,p_note:note});
+                if(error)throw error;return data;
+            }
             function card(row){
-                const a=document.createElement('article');a.className='rounded-xl border border-slate-600 bg-slate-900 p-4 space-y-2 text-slate-100 break-words';
-                const h=document.createElement('h4');h.className='font-bold text-lg text-white';h.textContent=row.institution;a.append(h);
-                for(const [label,value] of [['Responsable',row.contact_name],['Interés',labels[row.interest]||row.interest],['Estado',labels[row.status]||row.status],['Contacto',row.contact_value],['Recibido',new Date(row.created_at).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})]]){
-                    const p=document.createElement('p');p.className='text-sm';p.textContent=label+': '+(value||'—');a.append(p);
+                const a=document.createElement('article');a.className='wl-crm-card rounded-xl border border-slate-600 bg-slate-900 p-3 space-y-2 text-slate-100 break-words';
+                const h=document.createElement('h4');h.className='font-bold text-base text-white';h.textContent=row.institution;a.append(h);
+                for(const [label,value] of [['Responsable',row.contact_name],['Interés',labels[row.interest]||row.interest],['Contacto',row.contact_value],['Recibido',date(row.created_at)]]){
+                    const p=document.createElement('p');p.className='text-xs';p.textContent=label+': '+(value||'—');a.append(p);
                 }
-                const link=document.createElement('a');link.className='inline-flex rounded-lg border border-slate-500 px-3 py-2 text-white font-semibold';
+                const link=document.createElement('a');link.className='inline-flex rounded-lg border border-slate-500 px-3 py-2 text-white text-xs font-semibold';
                 if(row.contact_kind==='whatsapp'&&/^\+?[0-9]{8,15}$/.test(row.contact_value)){link.href='https://wa.me/'+row.contact_value.replace(/\D/g,'');link.textContent='Abrir WhatsApp';link.target='_blank';link.rel='noopener noreferrer';a.append(link);}
                 else if(row.contact_kind==='email'&&/^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(row.contact_value)){link.href='mailto:'+row.contact_value;link.textContent='Redactar correo';a.append(link);}
-                return a;
+                const controls=document.createElement('div');controls.className='space-y-2 pt-2 border-t border-slate-700';
+                const label=document.createElement('label');label.className='block text-xs text-slate-200';label.textContent='Cambiar etapa';
+                const select=document.createElement('select');select.className='wl-crm-control';for(const stage of stages){const o=document.createElement('option');o.value=stage;o.textContent=labels[stage];select.append(o);}select.value=row.status;label.append(select);
+                const nl=document.createElement('label');nl.className='block text-xs text-slate-200';nl.textContent='Nota del cambio (opcional)';
+                const note=document.createElement('textarea');note.className='wl-crm-control';note.maxLength=500;note.rows=2;nl.append(note);
+                const save=document.createElement('button');save.type='button';save.className='wl-crm-btn bg-blue-700';save.textContent='Guardar etapa';save.disabled=true;
+                select.onchange=()=>{save.disabled=select.value===row.status;};
+                const msg=document.createElement('p');msg.className='text-xs text-slate-200';msg.setAttribute('role','status');
+                save.onclick=async()=>{
+                    if(busy||!allowed()||select.value===row.status)return;
+                    if(select.value==='adherido'&&!confirm('Confirmá que el convenio ya fue formalizado. Este cambio no crea una adhesión ni un pago.'))return;
+                    const n=seq,t=window.currentTenantId;busy=true;save.disabled=true;msg.textContent='Guardando…';
+                    try{await stageRpc(t,'move',row,select.value,note.value.trim());if(current(n,t)){offset=0;await load();}}
+                    catch{if(current(n,t)){msg.textContent='No se guardó. Actualizá el tablero y volvé a intentar.';save.disabled=false;}}
+                    finally{if(t===window.currentTenantId&&allowed())busy=false;}
+                };
+                const details=document.createElement('details');details.className='text-xs';const summary=document.createElement('summary');summary.className='cursor-pointer py-2 font-bold';summary.textContent='Historial de cambios';const history=document.createElement('div');history.className='space-y-2';details.append(summary,history);
+                details.ontoggle=async()=>{if(!details.open||!allowed())return;const n=seq,t=window.currentTenantId;history.textContent='Cargando…';try{const data=await stageRpc(t,'history',row);if(!current(n,t)||!a.isConnected)return;history.replaceChildren();if(!Array.isArray(data)||!data.length){history.textContent='Sin cambios registrados.';return;}for(const item of data){const p=document.createElement('p');p.className='border-t border-slate-700 py-2 break-words';p.textContent=date(item.created_at)+' · '+(labels[item.from_status]||item.from_status)+' → '+(labels[item.to_status]||item.to_status)+(item.note?' · '+item.note:'');history.append(p);}}catch{if(current(n,t))history.textContent='No se pudo consultar el historial.';}};
+                controls.append(label,nl,save,msg,details);a.append(controls);return a;
             }
             async function load(){
                 if(!allowed())return reset();
                 const n=++seq,tenant=window.currentTenantId;el('list').replaceChildren();el('status').textContent='Cargando consultas…';el('prev').disabled=true;el('next').disabled=true;
                 try{
                     const {data,error}=await window.db.rpc('wl_crm_leads_list',{p_tenant:tenant,p_status:el('filter').value,p_search:el('search').value.trim(),p_offset:offset});
-                    if(n!==seq||tenant!==window.currentTenantId||!allowed())return;
+                    if(!current(n,tenant))return;
                     if(error)throw error;
                     const items=Array.isArray(data?.items)?data.items:[],total=Number(data?.total)||0;
-                    items.forEach(row=>el('list').append(card(row)));
-                    el('status').textContent=total?('Mostrando '+(offset+1)+'–'+(offset+items.length)+' de '+total+' consultas'):'No hay prospectos para esta búsqueda.';
+                    for(const stage of stages){if(el('filter').value!=='todos'&&el('filter').value!==stage)continue;const col=document.createElement('section');col.className='wl-crm-column';const heading=document.createElement('h4');heading.className='font-bold text-sm text-white mb-3';const subset=items.filter(row=>row.status===stage);heading.textContent=labels[stage]+' ('+subset.length+' en esta página)';col.append(heading);if(!subset.length){const p=document.createElement('p');p.className='text-xs text-slate-400';p.textContent='Sin oportunidades en esta página.';col.append(p);}else subset.forEach(row=>col.append(card(row)));el('list').append(col);}
+                    el('status').textContent=total?('Mostrando '+(offset+1)+'–'+(offset+items.length)+' de '+total+' consultas. Los conteos de columna corresponden a esta página.'):'No hay prospectos para esta búsqueda.';
                     el('prev').disabled=offset===0;el('next').disabled=offset+items.length>=total;
                 }catch{if(n===seq)el('status').textContent='No se pudieron consultar los prospectos. Verificá tus permisos o volvé a intentar.';}
             }
