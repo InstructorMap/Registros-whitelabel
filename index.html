@@ -444,14 +444,14 @@ html.wl-remaep-hero-buttons .wl-hero-art-ready:focus-visible{outline:3px solid #
 <style id="wl-remaep-emblem-style">
 /* REMAEP: original institutional seal, one circular mount, reserved space. */
 html.wl-remaep-emblem #navbar{--wl-emblem-size:clamp(106px,9.4vw,130px);--wl-emblem-band:17px;min-height:calc(var(--wl-emblem-size) + 12px)!important;background:linear-gradient(to bottom,#fff 0%,#f8fafc calc(100% - var(--wl-emblem-band)),rgb(var(--wl-primary)) calc(100% - var(--wl-emblem-band)),rgb(var(--wl-primary)) 100%)!important;box-shadow:0 6px 18px #071d3920;overflow:visible;isolation:isolate}
-html.wl-remaep-emblem #navbar>.wl-emblem-row{min-height:calc(var(--wl-emblem-size) + 12px);padding-top:5px;padding-bottom:calc(var(--wl-emblem-band) + 5px);gap:clamp(10px,1.3vw,20px);overflow:visible}
+html.wl-remaep-emblem #navbar>.wl-emblem-row{min-height:calc(var(--wl-emblem-size) + 12px);padding-top:5px;padding-bottom:7px;gap:clamp(10px,1.3vw,20px);overflow:visible}
 html.wl-remaep-emblem #navbar>.wl-emblem-row>div:nth-child(2){min-width:0}
-html.wl-remaep-emblem #navbar .wl-emblem-home{position:relative;display:flex;align-items:center;gap:12px;min-width:0;flex-shrink:0;align-self:stretch;outline-offset:5px;border-radius:8px}
-html.wl-remaep-emblem #navbar .wl-emblem-slot{position:relative!important;width:var(--wl-emblem-size)!important;height:calc(var(--wl-emblem-size) - 20px)!important;flex:0 0 var(--wl-emblem-size)!important;overflow:visible}
+html.wl-remaep-emblem #navbar .wl-emblem-home{position:relative;display:flex;align-items:center;gap:12px;min-width:0;flex-shrink:0;align-self:center;outline-offset:5px;border-radius:8px}
+html.wl-remaep-emblem #navbar .wl-emblem-slot{position:relative!important;width:var(--wl-emblem-size)!important;height:var(--wl-emblem-size)!important;flex:0 0 var(--wl-emblem-size)!important;overflow:visible}
 html.wl-remaep-emblem #navbar .logo-arcada{position:absolute!important;left:0!important;top:0!important;width:var(--wl-emblem-size)!important;height:var(--wl-emblem-size)!important;border-radius:50%!important;border:2px solid #c4a25d!important;background:#fff!important;padding:2px;display:grid;place-items:center;box-shadow:0 8px 20px #081a3440!important;overflow:hidden;z-index:5;transform:none!important;transition:box-shadow .2s ease,filter .2s ease}
 html.wl-remaep-emblem #navbar .logo-arcada::before,html.wl-remaep-emblem #navbar .logo-arcada::after{content:none!important;display:none!important}
 html.wl-remaep-emblem #navbar .logo-arcada:hover{transform:none!important;filter:brightness(1.025);box-shadow:0 9px 22px #081a3450!important}
-html.wl-remaep-emblem #navbar #nav-logo{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:center;border-radius:50%!important;background:transparent!important;padding:0!important;display:block;image-rendering:auto;transform:scale(1.14);transform-origin:center}
+html.wl-remaep-emblem #navbar #nav-logo{position:absolute!important;left:50%!important;top:50%!important;width:calc(100% - 4px)!important;height:calc(100% - 4px)!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:50% 50%;border-radius:50%!important;background:transparent!important;padding:0!important;display:block;image-rendering:auto;transform:translate(-50%,-50%) scale(1.12);transform-origin:center}
 html.wl-remaep-emblem #navbar .wl-emblem-name{display:none;flex-direction:column;gap:3px;color:#102b46;line-height:1.15;min-width:0}
 html.wl-remaep-emblem #navbar .wl-emblem-name strong{font-size:clamp(18px,3vw,26px);letter-spacing:.075em;font-weight:900}
 html.wl-remaep-emblem #navbar .wl-emblem-name small{font-size:10px;font-weight:650;letter-spacing:.025em;color:#526478}
@@ -459,7 +459,7 @@ html.wl-remaep-emblem #navbar>.wl-emblem-row>button{align-self:center;min-width:
 html.wl-remaep-emblem #navbar>.wl-emblem-row>.wl-emblem-home:focus-visible{outline:3px solid #b79149}
 html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;background:#c4a25d!important}
 @media(min-width:1280px) and (max-width:1399px){html.wl-remaep-emblem #navbar{--wl-emblem-size:112px}html.wl-remaep-emblem #navbar>.wl-emblem-row{gap:8px}}
-@media(max-width:1279px){html.wl-remaep-emblem #navbar{--wl-emblem-size:clamp(78px,12vw,112px);--wl-emblem-band:12px}html.wl-remaep-emblem #navbar .wl-emblem-name{display:flex}}
+@media(max-width:1279px){html.wl-remaep-emblem #navbar{--wl-emblem-size:clamp(78px,12vw,112px);--wl-emblem-band:12px}html.wl-remaep-emblem #navbar .wl-emblem-name{display:flex;overflow-wrap:anywhere}html.wl-remaep-emblem #navbar .wl-emblem-home{flex:1 1 auto}html.wl-remaep-emblem #navbar .wl-emblem-name strong{line-height:1.1}}
 @media(max-width:390px){html.wl-remaep-emblem #navbar{--wl-emblem-size:78px}html.wl-remaep-emblem #navbar .wl-emblem-home{gap:8px}html.wl-remaep-emblem #navbar .wl-emblem-name small{font-size:9px}html.wl-remaep-emblem #navbar>.wl-emblem-row{gap:8px;padding-inline:12px}}
 @media(prefers-reduced-motion:reduce){html.wl-remaep-emblem #navbar .logo-arcada{transition:none!important}}
 </style>
