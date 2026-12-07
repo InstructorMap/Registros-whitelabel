@@ -1,0 +1,13 @@
+(()=>{"use strict";
+const el=id=>document.getElementById(id),dashboard=el("dashboard"),nav=el("arm-navigation"),global=el("arm-global-project"),note=el("arm-global-note"),more=el("arm-more");
+const targets={inicio:"metrics-project",regulus:"plan-project",atlas:"atlas-project",orion:"orion-project",hermes:"hermes-project",iris:"iris-project",midas:"midas-project",argos:"argos-project",cross:"cross-project",equipo:"project-filter"};
+let active="inicio",project="remaep";
+function collapse(){nav.classList.remove("expanded");more.setAttribute("aria-expanded","false");}
+function sync(){if(dashboard.hidden)return;const options=[...el("metrics-project").options];if(!options.length)return;global.replaceChildren();for(const item of options){const o=document.createElement("option");o.value=item.value;o.textContent=item.textContent;global.append(o);}if(!options.some(o=>o.value===project))project=options[0].value;global.value=project;
+note.textContent="";const id=targets[active],select=id?el(id):null;let available=true;if(select){available=[...select.options].some(o=>o.value===project);if(available){select.value=project;select.dispatchEvent(new Event("change"));}else note.textContent="Módulo sin cobertura para este proyecto.";}
+for(const section of dashboard.querySelectorAll("[data-module]"))section.hidden=section.dataset.module!==active||!available;
+document.dispatchEvent(new CustomEvent("arm:module",{detail:{view:active,project}}));}
+function show(view,scroll=true){if(![...nav.querySelectorAll("button[data-view]")].some(b=>b.dataset.view===view))return;active=view;for(const b of nav.querySelectorAll("button[data-view]")){if(b.dataset.view===view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}collapse();sync();if(scroll)window.scrollTo({top:0,behavior:"auto"});}
+nav.addEventListener("click",e=>{const b=e.target.closest("button[data-view]");if(b)show(b.dataset.view);});more.onclick=()=>{const open=nav.classList.toggle("expanded");more.setAttribute("aria-expanded",String(open));};document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b&&dashboard.contains(b))show(b.dataset.go);});global.addEventListener("change",()=>{project=global.value;sync();});
+const observer=new MutationObserver(()=>{if(dashboard.hidden){global.replaceChildren();collapse();return;}show(active,false);});observer.observe(dashboard,{attributes:true,attributeFilter:["hidden"]});if(!dashboard.hidden)show("inicio",false);
+})();
