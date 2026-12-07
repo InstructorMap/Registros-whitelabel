@@ -1832,6 +1832,11 @@
                                             <option value="OTRO">Otro</option>
                                         </select>
                                     </div>
+                                    <div class="md:col-span-2 rounded-xl border border-slate-200 p-4">
+<label class="form-label" for="ins-growth-ref">Código de referido (opcional)</label>
+<input id="ins-growth-ref" type="text" class="form-input" maxlength="36" autocomplete="off" placeholder="Código que te compartió un matriculado">
+<label class="flex items-start gap-2 mt-3 text-sm text-slate-700"><input id="ins-growth-consent" type="checkbox" class="mt-1"><span>Acepto registrar voluntariamente el origen de mi solicitud (campaña o referido). No modifica los requisitos ni garantiza descuentos o beneficios.</span></label>
+</div>
                                     <div id="container-entidad-referente" class="md:col-span-2 hidden bg-wlSecondary/10 border border-wlSecondary/30 p-5 rounded-xl shadow-inner mt-2">
                                         <label class="form-label text-wlPrimary mb-2">Seleccione su Institución / Empresa Avalada</label>
                                         <select id="ins-entidad-referente" class="form-input font-bold text-wlPrimary bg-white border-wlSecondary/50 focus:border-wlSecondary">
@@ -3640,6 +3645,8 @@
                     telefono: document.getElementById('ins-tel').value.trim(),
                     provincia_laboral: document.getElementById('ins-prov').value.trim().toUpperCase(),
                     como_nos_conocio: document.getElementById('ins-como-nos-conocio').value,
+                    wl_growth_referral_input: document.getElementById('ins-growth-consent').checked ? document.getElementById('ins-growth-ref').value.trim().slice(0,36) || null : null,
+                    wl_growth_campaign_input: document.getElementById('ins-growth-consent').checked ? (new URLSearchParams(location.search).get('utm_campaign') || '').slice(0,32) || null : null,
                     entidad_referente: (entidadRef && entidadRef.value) ? entidadRef.value : null,
                     profesion: document.getElementById('ins-profesion').value.trim().toUpperCase(),
                     categoria: document.getElementById('ins-categoria').value,
@@ -3878,12 +3885,7 @@
                     if (solicitud.estado === 'OBSERVADO') {
                         htmlExtra = `
                             <div class="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-                                <p class="text-xs text-red-700 mb-3 font-medium">Suba un archivo con la corrección solicitada por el Comité:</p>
-                                <div class="flex flex-col sm:flex-row gap-3">
-                                    <input type="file" id="file-correccion" accept="image/*,application/pdf" class="flex-1 text-xs text-slate-500 file:bg-red-100 file:text-red-800 file:border-0 file:rounded file:px-3 file:py-1 file:font-bold file:mr-3">
-                                    <button onclick="subirCorreccion('${solicitud.id}')" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition">Subir Corrección</button>
-                                </div>
-                            </div>`;
+                                <p class="text-xs text-red-700 font-medium">Por seguridad, la carga pública de correcciones está suspendida. Contactá al registro por su canal oficial para verificar tu identidad y continuar el trámite.</p></div>`;
                     } else if (solicitud.estado === 'APROBADO') {
                         htmlExtra = `
                             <div class="mt-4">
@@ -4345,6 +4347,7 @@
             AOS.refresh();
         });
     </script>
+    <script src="wl-growth-intake-v1.js" defer></script>
     <script src="wl-analytics-v2.js" defer></script>
     <script src="wl-compact-home.js" defer></script>
     <script src="wl-service-routing.js" defer></script>
