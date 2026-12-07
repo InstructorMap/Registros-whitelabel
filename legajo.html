@@ -1142,6 +1142,7 @@
             const idStr = String(id);
             alumnoActual = carnetsDisponibles.find(c => String(c.id) === idStr) || null;
             if (!alumnoActual) return;
+            if(alumnoActual.private_readonly){iniciarWallet();return;}
 
             if (!alumnoActual.terminos_aceptados) {
                 cambiarPantallaLogin('screen-tc');
@@ -1197,6 +1198,7 @@
         }
 
         async function aceptarTerminos() {
+            if(privateReadOnly())return;
             const btn = el('btn-aceptar-tc');
             if(!btn) return;
             
