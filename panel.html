@@ -137,6 +137,7 @@
 .wl-arm-action:focus-visible{outline:3px solid #e7c56b;outline-offset:3px}
 @media(max-width:480px){.wl-arm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-arm-tile{padding:10px}}
 </style>
+<style id="wl-eng-style">.wl-eng-heat{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;width:min(100%,430px);aspect-ratio:1;margin-inline:auto}.wl-eng-heat>div{display:grid;place-items:center;border:1px solid #71809655;border-radius:4px;font-size:clamp(.56rem,1.5vw,.8rem);font-weight:750;color:white;background:#243348;min-width:0}.wl-eng-heat>div[data-hot="1"]{background:#375a8a}.wl-eng-heat>div[data-hot="2"]{background:#167e81}.wl-eng-heat>div[data-hot="3"]{background:#b48727;color:#0c1829}.wl-eng-heat>div[data-hot="4"]{background:#d15b31}.wl-eng-heat>div[data-hot="5"]{background:#a92f3b}#view-marketing table th,#view-marketing table td{padding:10px 8px;border-bottom:1px solid #64748b50;white-space:nowrap;color:#e2e8f0}#view-marketing table th{font-size:.72rem;color:#cbd5e1}#view-marketing table td:first-child{white-space:normal;min-width:130px}</style>
 </head>
 <body class="h-screen flex overflow-hidden">
     <!-- LOGIN -->
@@ -325,7 +326,7 @@
             <button onclick="showTab('auditoria')" id="nav-auditoria" class="sidebar-link w-full"><i data-lucide="clipboard-check" class="w-4 h-4"></i> Auditoría Comité</button>
             <button onclick="showTab('padron')" id="nav-padron" class="sidebar-link w-full"><i data-lucide="database" class="w-4 h-4"></i> Padrón Oficial</button>
             
-            <div id="wl-arm-nav" style="display:none"><div class="px-2 py-2 mt-4 text-[10px] font-bold text-wlSecondary uppercase tracking-widest">Inteligencia comercial · ASARI</div><button type="button" id="nav-arm" onclick="showTab('arm')" class="sidebar-link w-full"><i data-lucide="chart-no-axes-combined" class="w-4 h-4"></i> ASARI ARM</button></div>
+            <div id="wl-arm-nav" style="display:none"><div class="px-2 py-2 mt-4 text-[10px] font-bold text-wlSecondary uppercase tracking-widest">Inteligencia comercial · ASARI</div><button type="button" id="nav-arm" onclick="showTab('arm')" class="sidebar-link w-full"><i data-lucide="chart-no-axes-combined" class="w-4 h-4"></i> ASARI ARM</button><button type="button" id="nav-marketing" onclick="showTab('marketing')" class="sidebar-link w-full" style="display:none"><i data-lucide="chart-bar" class="w-4 h-4"></i> Analítica de marketing</button></div>
             <div id="menu-admin-section">
                 <div class="px-2 py-2 text-[9px] font-bold text-wlSecondary uppercase tracking-widest mt-6">Divulgación & Ciencia</div>
                 <button onclick="showTab('campus')" id="nav-campus" class="sidebar-link w-full"><i data-lucide="book-open" class="w-4 h-4"></i> Portal Científico</button>
@@ -423,6 +424,13 @@
  <div class="glass-card p-5"><h3 class="font-bold text-lg text-white">Equipo de agentes</h3><p class="text-xs text-slate-300 mt-1">Estado de asignación al registro. Habilitado no significa que esté ejecutando una tarea en este momento.</p><div id="wl-arm-agents" class="wl-arm-grid mt-4"></div></div>
  <div class="glass-card p-5"><h3 class="font-bold text-lg text-white">Accesos de gestión</h3><div class="flex flex-wrap gap-3 mt-3"><button id="wl-arm-crm-link" type="button" onclick="showTab('crm-institutos')" class="wl-arm-action" style="display:none">CRM institucional</button><button id="wl-arm-preaut-link" type="button" onclick="showTab('preautorizaciones')" class="wl-arm-action" style="display:none">Inscripciones preautorizadas</button><a href="arm/console.html" target="_blank" rel="noopener noreferrer" class="wl-arm-action">Campañas, propuestas, referidos y pagos</a></div></div>
  </div>
+<div id="view-marketing" class="tab-content space-y-5">
+<div class="glass-card p-5"><h2 class="text-xl font-bold text-white">ARGOS · Analítica de navegación</h2><p class="text-sm text-slate-300 mt-2">Datos consentidos del portal REMAEP. El calor representa clics en controles públicos por cuadrícula relativa de cada sección, no grabaciones ni mapas de movimiento ocular.</p>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4"><label class="text-sm text-slate-200">Período<select id="wl-eng-days" class="w-full bg-slate-900 text-white p-2 rounded"><option value="7">7 días</option><option value="30">30 días</option><option value="90">90 días</option></select></label><label class="text-sm text-slate-200">Dispositivo<select id="wl-eng-device" class="w-full bg-slate-900 text-white p-2 rounded"><option value="all">Todos</option><option value="desktop">Computadora</option><option value="mobile">Celular</option><option value="tablet">Tablet</option></select></label><button type="button" class="wl-arm-action self-end" onclick="wlEng.load()">Actualizar</button></div><p id="wl-eng-status" class="text-sm text-slate-200 mt-3" role="status"></p><div id="wl-eng-summary" class="wl-arm-grid mt-4"></div></div>
+<div class="glass-card p-5"><h3 class="text-lg font-bold text-white">Mapa de calor por sección</h3><p class="text-xs text-slate-300 mt-1">Cuadrícula de 8 × 8. Posiciones relativas, no superposición exacta sobre la página. Compará dispositivos por separado.</p><label class="block text-sm text-slate-200 mt-3">Sección<select id="wl-eng-zone" class="w-full bg-slate-900 text-white p-2 rounded" onchange="wlEng.heat()"></select></label><div id="wl-eng-heat" class="wl-eng-heat mt-4" aria-label="Cuadrícula de intensidad de clics"></div><p id="wl-eng-legend" class="text-xs text-slate-300 mt-3"></p></div>
+<div class="glass-card p-5"><h3 class="text-lg font-bold text-white">Interés y permanencia por sección</h3><p class="text-xs text-slate-300 mt-1">Tiempo activo estimado en bloques de 10 segundos. El promedio se calcula solo sobre sesiones con tiempo medido. La profundidad indica sesiones que alcanzaron cada tramo, no personas únicas ni lectura comprobada.</p><div class="overflow-x-auto mt-3"><table class="w-full text-left text-sm"><thead><tr><th>Sección</th><th>Vistas históricas*</th><th>Sesiones avanzadas</th><th>Acciones</th><th>Tiempo medio activo</th><th>25%</th><th>50%</th><th>75%</th><th>100%</th></tr></thead><tbody id="wl-eng-sections"></tbody></table></div><p class="text-xs text-slate-300 mt-2">*Sesiones con vista registrada por la analítica básica durante el período elegido.</p></div>
+<div class="glass-card p-5"><h3 class="text-lg font-bold text-white">Botones y acciones comerciales</h3><p class="text-xs text-slate-300 mt-1">Las acciones incluyen clics y señales de personalización/consulta aceptada. Un clic en WhatsApp no demuestra que se haya enviado un mensaje.</p><div class="overflow-x-auto mt-3"><table class="w-full text-left text-sm"><thead><tr><th>Sección</th><th>Acción</th><th>Eventos</th><th>Sesiones</th></tr></thead><tbody id="wl-eng-targets"></tbody></table></div></div>
+</div>
             <!-- INSCRIPCIONES PREAUTORIZADAS -->
             <div id="view-crm-institutos" class="tab-content space-y-4"><div class="glass-card p-4 md:p-6 space-y-4"><h3 class="font-bold text-xl text-white">Prospectos institucionales</h3><p class="text-sm text-slate-300">Consultas recibidas con autorización de contacto. No constituyen convenios firmados.</p><div class="grid grid-cols-1 md:grid-cols-3 gap-3"><label class="text-sm text-slate-200">Buscar institución o responsable<input id="wl-crm-search" class="block w-full mt-1 p-3 rounded-lg border border-slate-500 bg-slate-900 text-white" maxlength="120" placeholder="Buscar"></label><label class="text-sm text-slate-200">Estado<select id="wl-crm-filter" class="block w-full mt-1 p-3 rounded-lg border border-slate-500 bg-slate-900 text-white"><option value="todos">Todos</option><option value="nuevo">Nuevo</option><option value="contactado">Contactado</option><option value="propuesta">Propuesta</option><option value="adherido">Adherido</option><option value="cerrado">Cerrado</option></select></label><button id="wl-crm-refresh" type="button" class="self-end rounded-lg bg-blue-700 text-white font-bold p-3">Buscar / actualizar</button></div><div id="wl-crm-alerts" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2" aria-live="polite"></div><details class="border border-slate-600 rounded-xl p-3"><summary class="cursor-pointer font-bold text-white">Agenda de seguimientos (próximos 100, incluidos vencidos)</summary><div id="wl-crm-agenda" class="mt-3 space-y-2"></div></details><p id="wl-crm-status" class="text-sm text-slate-200" role="status" aria-live="polite"></p><div id="wl-crm-list" class="wl-crm-board"></div><div class="flex gap-3"><button id="wl-crm-prev" type="button" class="border border-slate-500 text-white rounded-lg p-2 disabled:opacity-40">Anterior</button><button id="wl-crm-next" type="button" class="border border-slate-500 text-white rounded-lg p-2 disabled:opacity-40">Siguiente</button></div></div></div>
             <div id="view-preautorizaciones" class="tab-content space-y-6">
@@ -1394,6 +1402,22 @@
           return {start,reset,brand,load,allowed:()=>authorized};
         })();
 
+
+        const wlEng=(()=>{
+          let seq=0,data=null;const el=id=>document.getElementById(id);
+          const names={"inicio":"Inicio","convenios-b2b":"Programa de institutos","demo-institucional":"Experiencia institucional","demo-validacion":"Validación de muestra","calculadora-institucional":"Calculadora","consulta-institucional":"Consulta institucional","inscripcion":"Matriculación","verificacion":"Verificar matrícula","tracking":"Seguir trámite","portafolio":"Legajo digital"};
+          const label=s=>names[s]||String(s).replace(/-/g," ");
+          const targets={"institutos-demo-verificar":"Abrir validador de muestra","institutos-demo-whatsapp":"Abrir WhatsApp comercial","institutos-demo-actualizar":"Actualizar muestra","demo-personalizada":"Primera personalización","consulta-aceptada":"Consulta recibida","institutos-enviar-interes":"Enviar consulta (clic)","demo-ampliar-qr":"Ampliar QR","demo-copiar-enlace":"Copiar enlace"};
+          const allowed=()=>!!adminUser?.activo&&["superadmin","director"].includes(adminUser.rol)&&window.tenantSlugActivo==="remaep";
+          const fmt=n=>new Intl.NumberFormat("es-AR").format(Number(n)||0);
+          function reset(){seq++;data=null;for(const id of ["wl-eng-summary","wl-eng-heat","wl-eng-sections","wl-eng-targets","wl-eng-zone"])el(id)?.replaceChildren();el("wl-eng-legend").textContent="";el("wl-eng-status").textContent="";el("nav-marketing").style.display="none";}
+          function row(root,values){const r=document.createElement("tr");for(const value of values){const td=document.createElement("td");td.textContent=value;r.append(td);}root.append(r);}
+          function metric(label,value){const node=document.createElement("div");node.className="wl-arm-tile";const a=document.createElement("small"),b=document.createElement("strong");a.textContent=label;b.textContent=value;node.append(a,b);el("wl-eng-summary").append(node);}
+          function heat(){const root=el("wl-eng-heat");root.replaceChildren();const z=el("wl-eng-zone").value;const list=(data?.cells||[]).filter(x=>x.section===z);const map=new Map(list.map(x=>[x.x+":"+x.y,Number(x.clicks)]));const max=Math.max(0,...map.values());for(let y=0;y<8;y++)for(let x=0;x<8;x++){const v=map.get(x+":"+y)||0;const cell=document.createElement("div");cell.dataset.hot=String(v?Math.ceil(5*v/max):0);cell.textContent=v?fmt(v):"·";cell.setAttribute("aria-label","Fila "+(y+1)+", columna "+(x+1)+": "+v+" clics");root.append(cell);}el("wl-eng-legend").textContent=max?"Intensidad relativa: azul → verde → dorado → rojo. Máximo de la sección: "+max+" clics por celda.":"Sin clics espaciales medidos en esta sección y período.";}
+          async function load(){if(!allowed())return;const n=++seq,t=window.currentTenantId;const valid=()=>seq===n&&t===window.currentTenantId&&allowed();el("wl-eng-status").textContent="Consultando métricas reales…";const previous=el("wl-eng-zone").value;data=null;for(const id of ["wl-eng-summary","wl-eng-heat","wl-eng-sections","wl-eng-targets","wl-eng-zone"])el(id).replaceChildren();el("wl-eng-legend").textContent="";try{const {data:d,error}=await window.db.rpc("wl_engagement_report",{p_tenant:t,p_days:Number(el("wl-eng-days").value),p_device:el("wl-eng-device").value});if(!valid())return;if(error||d?.state!=="ready")throw Error("unavailable");data=d;metric("Sesiones con medición avanzada",fmt(d.sessions));metric("Eventos avanzados",fmt(d.events));metric("Acciones registradas",fmt((d.sections||[]).reduce((n,x)=>n+Number(x.clicks||0),0)));metric("Tiempo activo total",fmt(Math.round((d.sections||[]).reduce((n,x)=>n+Number(x.active_seconds||0),0)/60))+" min");for(const z of d.sections||[]){const opt=document.createElement("option");opt.value=z.section;opt.textContent=label(z.section);el("wl-eng-zone").append(opt);row(el("wl-eng-sections"),[label(z.section),fmt(z.viewed_sessions),fmt(z.measured_sessions),z.measured_sessions?fmt(z.clicks):"—",z.dwell_sessions?fmt(Math.round(z.active_seconds/z.dwell_sessions))+" s":"—",...["depth25","depth50","depth75","depth100"].map(k=>z.measured_sessions?fmt(z[k]):"—")]);}if((d.sections||[]).some(x=>x.section===previous))el("wl-eng-zone").value=previous;for(const x of d.targets||[])row(el("wl-eng-targets"),[label(x.section),targets[x.target]||label(x.target),fmt(x.clicks),fmt(x.sessions)]);if(!d.targets?.length)row(el("wl-eng-targets"),["—","Sin acciones avanzadas medidas","—","—"]);heat();el("wl-eng-status").textContent=d.events?"Datos consentidos del período. No representan todo el tráfico.":"Sin eventos avanzados todavía. Las vistas históricas no se convierten artificialmente en calor ni permanencia.";}catch{if(valid())el("wl-eng-status").textContent="No se pudo consultar la analítica. Revisá tu sesión y actualizá.";}}
+          return {allowed,reset,load,heat};
+        })();
+
         async function verificarSesion() {
             const { data: { session }, error } = await window.db.auth.getSession();
             if (error || !session) { document.getElementById('login-screen').style.display = 'flex'; return; }
@@ -1412,6 +1436,7 @@
             
             adminUser = rolData;
             wlArm.reset();
+            wlEng.reset();
             preaut.reset();
             wlCrm.reset();
             document.getElementById('nav-preautorizaciones').style.display = preaut.allowed() ? 'flex' : 'none';
@@ -1475,12 +1500,14 @@
                 showTab('dashboard');
             }
             void wlArm.start();
+            if(wlEng.allowed())document.getElementById("nav-marketing").style.display="";
         }
 
         async function cerrarSesion(redirect = true) { 
             await window.db.auth.signOut(); 
             adminUser = null;
             wlArm.reset();
+            wlEng.reset();
             preaut.reset();
             wlCrm.reset();
             document.getElementById('nav-preautorizaciones').style.display = 'none';
@@ -1512,6 +1539,7 @@
         // ==========================================
         function showTab(id) {
             if (id === 'arm' && !wlArm.allowed()) return;
+            if (id === 'marketing' && !wlEng.allowed()) return;
             if (id === 'crm-institutos' && !wlCrm.allowed()) return;
             if (id !== 'crm-institutos') wlCrm.reset();
             if (id === 'preautorizaciones' && !preaut.allowed()) return;
@@ -1524,7 +1552,8 @@
             
             const titles = { 
                 'dashboard':'Dashboard Estadístico',
-                'arm':'ASARI ARM · Gestión comercial', 
+                'arm':'ASARI ARM · Gestión comercial',
+                'marketing':'ARGOS · Analítica de marketing', 
                 'solicitudes':'Bandeja de CRM',
                 'preautorizaciones':'Inscripciones preautorizadas',
                 'crm-institutos':'CRM · Prospectos institucionales', 
@@ -1551,6 +1580,7 @@
             
             if(id === 'dashboard') actualizarDashboard();
             if(id === 'arm') void wlArm.load();
+            if(id === 'marketing') void wlEng.load();
             if(id === 'solicitudes') cargarSolicitudes();
             if(id === 'preautorizaciones') preaut.load();
             if(id === 'crm-institutos') wlCrm.load();
