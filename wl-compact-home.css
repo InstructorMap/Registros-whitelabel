@@ -115,3 +115,5 @@ html.wl-menu-open{overflow:hidden}
 .wl-calc-metric[data-result="negative"]{border-color:#f8b4a0}.wl-calc-metric[data-result="negative"] strong{color:#ffd0c2}
 @media(max-width:760px){.wl-calc-rows{grid-template-columns:1fr}.wl-calc-results{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-calc-form fieldset{padding:.7rem}.wl-calc-metric{padding:.7rem}}
 @media(max-width:340px){.wl-calc-results{grid-template-columns:1fr}}
+
+.wl-interest-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0}.wl-interest-form select{display:block;width:100%;min-height:46px;padding:.65rem;margin-top:.35rem;border-radius:.5rem;background:white;color:#10243b}.wl-interest-form .wl-interest-consent{grid-column:1/-1;display:flex;align-items:flex-start;gap:.7rem;line-height:1.5}.wl-interest-consent input{width:22px;height:22px;min-height:0;flex-shrink:0;accent-color:#d4af37}.wl-interest-status{grid-column:1/-1;min-height:1.5rem;color:#e7d6a2}.wl-interest-form button:disabled{opacity:.6;cursor:wait}@media(max-width:760px){.wl-interest-form{grid-template-columns:1fr}}
