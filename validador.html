@@ -300,76 +300,14 @@
         // ============================================================
         // SUMAR VISITA AL PROFESIONAL (CONTADOR)
         // ============================================================
-        async function sumarVisitaProfesional(padronId) {
-            try {
-                const { data: padronActual, error: errorLectura } = await window.db
-                    .from('renmcycf_padron')
-                    .select('contador_vistas')
-                    .eq('id', padronId)
-                    .eq('tenant_id', window.currentTenantId)
-                    .single();
-                
-                if (errorLectura) {
-                    console.warn("No se pudo leer el contador de visitas:", errorLectura);
-                    return;
-                }
-                
-                const contadorActual = padronActual?.contador_vistas || 0;
-                const nuevoContador = contadorActual + 1;
-                
-                const { error: errorActualizacion } = await window.db
-                    .from('renmcycf_padron')
-                    .update({ contador_vistas: nuevoContador })
-                    .eq('id', padronId)
-                    .eq('tenant_id', window.currentTenantId);
-                
-                if (errorActualizacion) {
-                    console.warn("No se pudo actualizar el contador de visitas:", errorActualizacion);
-                }
-            } catch (err) {
-                console.warn("Error al sumar visita:", err);
-            }
+        async function sumarVisitaProfesional(){ /* Public writes deliberately disabled. */ }
+        async function buscarCarnets(matQuery,dniQuery){
+            for(const term of [matQuery,dniQuery].filter(Boolean)){
+                const {data,error}=await window.db.rpc('wl_public_credentials',{p_tenant:window.currentTenantId,p_term:String(term).trim()});
+                if(error)throw error;if(data?.length)return data;
+            }return [];
         }
 
-        // ============================================================
-        // BUSCAR CARNETS POR MAT / DNI
-        // ============================================================
-        async function buscarCarnets(matQuery, dniQuery) {
-            // 1) Buscar por matrícula (puede haber 0, 1 o varias filas; en teoría 1 por carnet)
-            if (matQuery) {
-                const { data, error } = await window.db
-                    .from('renmcycf_padron')
-                    .select('*')
-                    .eq('tenant_id', window.currentTenantId)
-                    .eq('matricula_oficial', matQuery)
-                    .order('fecha_alta', { ascending: false })
-                    .limit(10);
-                
-                if (error) throw new Error("Error crítico al conectar con la base de datos oficial. Reintente en unos minutos.");
-                if (data && data.length > 0) return data;
-            }
-
-            // 2) Fallback: buscar por DNI (puede devolver N filas = N carnets)
-            if (dniQuery) {
-                const dniLimpio = String(dniQuery).replace(/\D/g, '');
-                const { data, error } = await window.db
-                    .from('renmcycf_padron')
-                    .select('*')
-                    .eq('tenant_id', window.currentTenantId)
-                    .eq('dni', dniLimpio)
-                    .order('fecha_alta', { ascending: false })
-                    .limit(20);
-                
-                if (error) throw new Error("Error crítico al conectar con la base de datos oficial. Reintente en unos minutos.");
-                if (data && data.length > 0) return data;
-            }
-
-            return [];
-        }
-
-        // ============================================================
-        // VALIDACIÓN PRINCIPAL DEL PROFESIONAL (MULTI-CARNET)
-        // ============================================================
         async function validarProfesional() {
             const params = new URLSearchParams(window.location.search);
             const matQuery = params.get('mat');
@@ -451,7 +389,7 @@
             const vence = padron.fecha_vencimiento ? new Date(padron.fecha_vencimiento) : null;
 
             document.getElementById('val-nombre').innerText = `${padron.nombres} ${padron.apellidos}`;
-            document.getElementById('val-dni').innerText = `DNI: ${new Intl.NumberFormat('es-AR').format(padron.dni)}`;
+            document.getElementById('val-dni').innerText = 'DNI reservado';
             document.getElementById('val-profesion').innerText = padron.profesion || '—';
             document.getElementById('val-cat-badge').innerText = padron.categoria || '—';
             
@@ -468,7 +406,7 @@
             document.getElementById('val-vencimiento').innerText = vence ? vence.toLocaleDateString('es-AR') : 'N/D';
             
             const mockHash = 'TXID-' + String(padron.id).substring(0, 8).toUpperCase() + '-' + Date.now().toString(16).toUpperCase();
-            document.getElementById('val-hash').innerText = padron.blockchain_txid || mockHash;
+            document.getElementById('val-hash').innerText = padron.blockchain_txid || 'Sin registro blockchain verificado';
             
             if(padron.foto_perfil_url) {
                 document.getElementById('val-foto').src = padron.foto_perfil_url + '?t=' + new Date().getTime();
