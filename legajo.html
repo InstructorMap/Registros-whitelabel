@@ -381,7 +381,7 @@
             <h1 class="text-2xl font-black mb-1 font-title uppercase tracking-tight" style="color: var(--wl-primary)">Mi Legajo</h1>
             <p class="text-[10px] text-slate-500 mb-8 font-black uppercase tracking-widest border-b border-slate-200 pb-4">Identidad y Certificación Oficial</p>
 
-            <input type="password" id="input-dni" class="input-auth" placeholder="CÓDIGO PRIVADO DEL REGISTRO" autocomplete="off" onkeyup="if(event.key==='Enter')ingresar()" aria-label="Código privado del registro">
+            <input type="tel" inputmode="numeric" id="input-dni" class="input-auth" placeholder="NÚMERO DE DNI" autocomplete="off" onkeyup="if(event.key==='Enter')ingresar()" aria-label="Número de DNI">
             <div id="login-error" class="text-red-600 text-xs font-bold mt-2 mb-4 hidden bg-red-50 p-3 rounded-lg border border-red-200 w-full"></div>
 
             <button class="w-full hover:bg-slate-800 font-black uppercase tracking-widest py-4 rounded-xl shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2 mt-4 disabled:opacity-50 disabled:cursor-not-allowed" 
@@ -1080,17 +1080,19 @@
             }catch(e){if(errorDiv){errorDiv.textContent=e.message;safeClass('login-error','remove','hidden');}wlPrivateTracking='';}
             finally{if(btn)btn.disabled=false;}
         }
-        function privateReadOnly(){if((alumnoActual?.wl_preaut_curso_id||alumnoActual?.private_readonly)){alert('Este legajo privado permite consultar y descargar la credencial. Para modificar datos o solicitar nuevos trámites, contactá al registro.');return true;}return false;}
+        function privateReadOnly(){if((alumnoActual?.wl_preaut_curso_id||alumnoActual?.private_readonly)){alert('Podés consultar y descargar tu credencial. Para modificar datos privados o solicitar nuevos trámites, contactá al registro.');return true;}return false;}
         async function ingresar() {
             const btn=el('btn-ingresar'),errorDiv=el('login-error'),input=el('input-dni');
             if(!btn||!errorDiv||!input)return;
-            const code=input.value.trim().toLowerCase();safeClass('login-error','add','hidden');
-            if(!/^[0-9a-f]{64}$/.test(code)){errorDiv.textContent='Ingresá el código privado de 64 caracteres emitido por tu registro. No se admite acceso solo con DNI.';safeClass('login-error','remove','hidden');return;}
+            const dni=input.value.trim().replace(/[.\s-]/g,'');safeClass('login-error','add','hidden');
+            if(!/^\d{7,9}$/.test(dni)){errorDiv.textContent='Ingresá un DNI válido.';safeClass('login-error','remove','hidden');return;}
             btn.disabled=true;
             try{
-                const {data,error}=await window.db.rpc('wl_private_legajo_read',{p_tenant:window.currentTenantId,p_code:code});
-                if(error||!data||!data.id)throw Error('Código inválido, vencido o revocado.');
-                input.value='';localStorage.removeItem('session_dni');carnetsDisponibles=[data];seleccionarCarnet(String(data.id));
+                const {data,error}=await window.db.rpc('wl_public_credentials',{p_tenant:window.currentTenantId,p_term:dni});
+                if(error||!Array.isArray(data)||!data.length)throw Error('No se encontraron credenciales para ese DNI.');
+                input.value='';localStorage.removeItem('session_dni');
+                carnetsDisponibles=data.map(c=>({...c,dni,private_readonly:true,dni_access:true}));
+                if(carnetsDisponibles.length===1)seleccionarCarnet(String(carnetsDisponibles[0].id));else mostrarSelectorCarnets();
             }catch(e){errorDiv.textContent=e.message;safeClass('login-error','remove','hidden');}
             finally{btn.disabled=false;lucide.createIcons();}
         }
