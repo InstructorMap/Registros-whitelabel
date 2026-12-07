@@ -3599,15 +3599,6 @@
             try {
                 const dni = document.getElementById('ins-dni').value.trim();
 
-                const { data: existente } = await window.db.from('renmcycf_solicitudes').select('id, estado').eq('dni', dni).eq('tenant_id', window.currentTenantId).maybeSingle();
-                if (existente) {
-                    alert('Ya existe un expediente con ese DNI. Podés consultar su estado en la sección Seguimiento.');
-                    btn.disabled = false;
-                    btn.innerHTML = originalHTML;
-                    lucide.createIcons();
-                    return;
-                }
-
                 const fotoFile = document.getElementById('file-foto').files[0];
                 const dniFrenteFile = document.getElementById('file-dni-frente').files[0];
                 const dniDorsoFile = document.getElementById('file-dni-dorso').files[0];
@@ -3715,54 +3706,11 @@
             if (btn) { btn.disabled = true; btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>'; lucide.createIcons(); }
 
             try {
-                const esDni = /^\d+$/.test(term) && term.length <= 9;
-                let data = null;
-                let totalCarnets = 1;
-                let carnetsDelProfesional = [];
-
-                if (esDni) {
-                    const { data: rows } = await window.db
-                        .from('renmcycf_padron')
-                        .select('*')
-                        .eq('estado_legal', 'ACTIVO')
-                        .eq('tenant_id', window.currentTenantId)
-                        .eq('dni', term)
-                        .order('fecha_alta', { ascending: false });
-
-                    if (rows && rows.length > 0) {
-                        data = rows[0];
-                        totalCarnets = rows.length;
-                        carnetsDelProfesional = rows;
-                    }
-                } else {
-                    const { data: rows } = await window.db
-                        .from('renmcycf_padron')
-                        .select('*')
-                        .eq('estado_legal', 'ACTIVO')
-                        .eq('tenant_id', window.currentTenantId)
-                        .or(`matricula_oficial.eq.${term},numero_credencial.eq.${term}`)
-                        .limit(1);
-
-                    if (rows && rows.length > 0) {
-                        data = rows[0];
-                        // La búsqueda por matrícula también permite consultar las
-                        // demás credenciales activas del mismo profesional.
-                        if (data.dni) {
-                            const { data: vinculadas, error: errorVinculadas } = await window.db
-                                .from('renmcycf_padron')
-                                .select('*')
-                                .eq('estado_legal', 'ACTIVO')
-                                .eq('tenant_id', window.currentTenantId)
-                                .eq('dni', data.dni)
-                                .order('fecha_alta', { ascending: false });
-                            if (!errorVinculadas && vinculadas?.length) {
-                                carnetsDelProfesional = vinculadas;
-                                totalCarnets = vinculadas.length;
-                            }
-                        }
-                    }
-                }
-
+                const {data: rows,error}=await window.db.rpc('wl_public_credentials',{p_tenant:window.currentTenantId,p_term:term});
+                if(error)throw error;
+                const carnetsDelProfesional=(rows||[]).filter(x=>x.estado_legal==='ACTIVO');
+                const data=carnetsDelProfesional[0]||null;
+                const totalCarnets=carnetsDelProfesional.length;
                 if (!data) {
                     empty.classList.remove('hidden');
                     return;
@@ -3771,7 +3719,7 @@
                 document.getElementById('res-foto').src = data.foto_perfil_url || `https://ui-avatars.com/api/?name=${encodeURIComponent((data.nombres || '') + ' ' + (data.apellidos || ''))}&background=0f172a&color=d4af37&size=200`;
                 document.getElementById('res-cat').innerText = `CREDENCIAL ACTIVA · CATEGORÍA ${data.categoria || '—'}`;
                 document.getElementById('res-profesion').innerText = data.profesion || '—';
-                document.getElementById('res-dni').innerText = data.dni || '—';
+                document.getElementById('res-dni').innerText = 'Dato reservado';
                 document.getElementById('res-mat').innerText = data.matricula_oficial || data.numero_credencial || '—';
 
                 const nombreEl = document.getElementById('res-nombre');
@@ -3856,118 +3804,11 @@
         };
 
         window.buscarTracking = async function() {
-            const input = document.getElementById('track-dni');
-            const result = document.getElementById('tracking-result');
-            if (!input || !result) return;
-            const dni = input.value.trim();
-            if (!dni) { alert('Ingrese un número de DNI.'); return; }
-
-            const btn = document.getElementById('btn-buscar-track');
-            if (btn) { btn.disabled = true; btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin mr-2"></i> Buscando...'; lucide.createIcons(); }
-            result.classList.add('hidden');
-
-            try {
-                const { data: solicitud } = await window.db.from('renmcycf_solicitudes').select('*').eq('dni', dni).eq('tenant_id', window.currentTenantId).order('created_at', { ascending: false }).limit(1).maybeSingle();
-
-                if (solicitud) {
-                    const estados = {
-                        'PENDIENTE': { icono: 'clock', color: 'amber', texto: 'Pendiente de auditoría inicial' },
-                        'EN AUDITORIA': { icono: 'search', color: 'blue', texto: 'En revisión por el Comité' },
-                        'EN_AUDITORIA': { icono: 'search', color: 'blue', texto: 'En revisión por el Comité' },
-                        'OBSERVADO': { icono: 'alert-triangle', color: 'orange', texto: 'Con observaciones — requiere corrección' },
-                        'APROBADO': { icono: 'check-circle', color: 'emerald', texto: 'Aprobado — credencial emitida' },
-                        'RECHAZADO': { icono: 'x-circle', color: 'red', texto: 'Rechazado' }
-                    };
-                    const info = estados[solicitud.estado] || estados['PENDIENTE'];
-                    const fecha = solicitud.created_at ? new Date(solicitud.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
-
-                    let htmlExtra = '';
-                    if (solicitud.estado === 'OBSERVADO') {
-                        htmlExtra = `
-                            <div class="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-                                <p class="text-xs text-red-700 font-medium">Por seguridad, la carga pública de correcciones está suspendida. Contactá al registro por su canal oficial para verificar tu identidad y continuar el trámite.</p></div>`;
-                    } else if (solicitud.estado === 'APROBADO') {
-                        htmlExtra = `
-                            <div class="mt-4">
-                                <a href="legajo.html" class="inline-flex bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg text-xs font-black uppercase tracking-widest transition">
-                                    <i data-lucide="folder-check" class="w-4 h-4 mr-2"></i> Abrir Legajo Digital
-                                </a>
-                            </div>`;
-                    }
-
-                    result.innerHTML = `
-                        <div class="bg-white border-2 border-${info.color}-200 rounded-2xl p-6 shadow-lg">
-                            <div class="flex items-start gap-4">
-                                <div class="w-14 h-14 rounded-xl bg-${info.color}-50 border border-${info.color}-200 flex items-center justify-center shrink-0">
-                                    <i data-lucide="${info.icono}" class="w-7 h-7 text-${info.color}-600"></i>
-                                </div>
-                                <div class="flex-1">
-                                    <h4 class="font-black text-wlPrimary text-lg uppercase tracking-wide">${solicitud.nombres} ${solicitud.apellidos}</h4>
-                                    <p class="text-sm text-slate-500 font-mono">DNI: ${solicitud.dni} · Cat: ${solicitud.categoria || '—'}</p>
-                                    <div class="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-${info.color}-50 border border-${info.color}-200 text-${info.color}-700 text-xs font-black uppercase tracking-widest">
-                                        ${info.texto}
-                                    </div>
-                                    ${solicitud.observaciones ? `<p class="mt-3 text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-lg p-3"><strong>Observaciones:</strong> ${solicitud.observaciones}</p>` : ''}
-                                    <p class="text-[10px] text-slate-400 mt-3">Expediente creado: ${fecha}</p>
-                                    ${htmlExtra}
-                                </div>
-                            </div>
-                        </div>`;
-                    result.classList.remove('hidden');
-                    lucide.createIcons();
-                    return;
-                }
-
-                const { data: padron } = await window.db.from('renmcycf_padron').select('*').eq('dni', dni).eq('tenant_id', window.currentTenantId).order('fecha_alta', { ascending: false }).limit(1).maybeSingle();
-                if (padron) {
-                    result.innerHTML = `
-                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-6 shadow-sm">
-                            <div class="flex items-start gap-4">
-                                <i data-lucide="check-circle" class="w-10 h-10 text-emerald-600 shrink-0"></i>
-                                <div>
-                                    <h4 class="font-black text-emerald-900 text-lg uppercase">Matrícula Aprobada</h4>
-                                    <p class="text-sm text-emerald-700 font-mono mt-1">Credencial: ${padron.matricula_oficial || '—'} · Estado: ${padron.estado_legal}</p>
-                                    <a href="legajo.html" class="inline-flex mt-4 bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-lg text-xs font-black uppercase tracking-widest transition">
-                                        <i data-lucide="folder-check" class="w-4 h-4 mr-2"></i> Abrir Legajo Digital
-                                    </a>
-                                </div>
-                            </div>
-                        </div>`;
-                    result.classList.remove('hidden');
-                    lucide.createIcons();
-                    return;
-                }
-
-                result.innerHTML = `
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-slate-500 text-sm font-medium">
-                        No se encontraron trámites ni registros activos para el DNI ingresado.
-                    </div>`;
-                result.classList.remove('hidden');
-
-            } catch (err) {
-                console.error(err);
-                result.innerHTML = '<div class="bg-red-50 border border-red-200 rounded-xl p-6 text-center text-red-800 font-bold text-sm">Error al consultar. Intente nuevamente.</div>';
-                result.classList.remove('hidden');
-            } finally {
-                if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="search" class="w-4 h-4 mr-2"></i> Rastrear'; lucide.createIcons(); }
-            }
+            const result=document.getElementById('tracking-result');if(!result)return;
+            result.textContent='Por seguridad, el seguimiento de expedientes requiere un enlace privado. Solicitá al registro la verificación de tu identidad. Si tu inscripción es preautorizada, utilizá el enlace de seguimiento que recibiste.';
+            result.classList.remove('hidden');
         };
-
-        window.subirCorreccion = async function(solicitudId) {
-            const file = document.getElementById('file-correccion').files[0];
-            if (!file) { alert("Seleccione un archivo para subir."); return; }
-            try {
-                const fileName = `correccion/${solicitudId}_${Date.now()}.${file.name.split('.').pop()}`;
-                const { error: upErr } = await window.db.storage.from('renmcycf-documentos').upload(fileName, file);
-                if (upErr) throw upErr;
-                const { data: urlData } = window.db.storage.from('renmcycf-documentos').getPublicUrl(fileName);
-                const url = urlData.publicUrl;
-                const { error: updErr } = await window.db.from('renmcycf_solicitudes').update({ estado: 'PENDIENTE', correccion_url: url }).eq('id', solicitudId).eq('tenant_id', window.currentTenantId);
-                if (updErr) throw updErr;
-                alert("✅ Corrección subida. Su expediente ha vuelto a la Mesa de Entrada.");
-                buscarTracking();
-            } catch(e) { alert("Error: " + e.message); }
-        };
+        window.subirCorreccion = function(){alert('Solicitá al registro el canal privado de corrección.');};
 
         window.initMap = function() {
             const mapEl = document.getElementById('mapa-profesionales');
@@ -3991,21 +3832,9 @@
         async function cargarPeritosMapa() {
             const loading = document.getElementById('map-loading');
             try {
-                const { data } = await window.db.from('renmcycf_padron')
-                    .select('dni, nombres, apellidos, profesion, categoria, especialidades, provincia_laboral, telefono, email, foto_perfil_url, facebook_url, instagram_url, linkedin_url')
-                    .eq('estado_legal', 'ACTIVO')
-                    .eq('figurar_directorio', true)
-                    .eq('tenant_id', window.currentTenantId)
-                    .order('fecha_alta', { ascending: false });
-
-                const vistos = new Set();
-                peritosMapaDB = (data || []).filter(p => {
-                    const key = String(p.dni || '');
-                    if (!key || vistos.has(key)) return false;
-                    vistos.add(key);
-                    return true;
-                });
-
+                const {data,error}=await window.db.rpc('wl_public_directory',{p_tenant:window.currentTenantId});
+                if(error)throw error;
+                peritosMapaDB=data||[];
                 renderizarMarcadores(peritosMapaDB);
                 if (loading) loading.style.display = 'none';
             } catch (err) {
@@ -4118,14 +3947,9 @@
             const el = document.getElementById('hero-counter-matriculados');
             if (!el) return;
             try {
-                const { data, error } = await window.db.from('renmcycf_padron')
-                    .select('dni')
-                    .eq('estado_legal', 'ACTIVO')
-                    .eq('tenant_id', window.currentTenantId);
-                if (error) throw error;
-                const dniUnicos = new Set();
-                (data || []).forEach(r => { if (r.dni) dniUnicos.add(String(r.dni)); });
-                const propios = dniUnicos.size;
+                const {data,error}=await window.db.rpc('wl_public_count',{p_tenant:window.currentTenantId});
+                if(error)throw error;
+                const propios=Number(data)||0;
 
                 // Indicador agregado de aliados: solo lectura y conteo.
                 // No se importan ni se crean matriculados en el padrón REMAEP.
