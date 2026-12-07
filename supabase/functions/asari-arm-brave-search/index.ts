@@ -31,14 +31,20 @@ Deno.serve(async (req:Request)=>{
   if(raw.length>512)return reply({state:"invalid_request"},400);
   let data;try{data=JSON.parse(raw);}catch{return reply({state:"invalid_request"},400);}
   if(data?.action==="status")return reply({...status,key_configured:!!key});
-  if(data?.action!=="search"||typeof data.topic!=="string"||!Object.hasOwn(topics,data.topic))return reply({state:"invalid_request"},400);
+  if(data?.action!=="search")return reply({state:"invalid_request"},400);
+  const selected:unknown=Array.isArray(data.topics)?data.topics:[data.topic];
+  if(!Array.isArray(selected)||selected.length<1||selected.length>4||selected.some(t=>typeof t!=="string"||!Object.hasOwn(topics,t)))return reply({state:"invalid_request"},400);
+  const chosen=[...new Set<string>(selected)];
+  const topicWords:Record<string,string>={paramedicos:"paramédicos",socorrismo:'socorrismo OR "primeros auxilios"',salud:'"emergencias médicas" OR "formación en salud"',rescate:'rescate OR "medicina táctica"'};
+  const query=chosen.length===1?topics[chosen[0]]:"Argentina institutos capacitación cursos certificación ("+chosen.map(t=>topicWords[t]).join(" OR ")+")";
+  const usageTopic=chosen.length===1?chosen[0]:"multiple";
   if(!key)return reply({state:"key_missing"});
   if(!status.allowed||!status.enabled)return reply({state:"disabled"});
-  const reserve=await rpc("reserve",{topic:data.topic});
+  const reserve=await rpc("reserve",{topic:usageTopic});
   if(reserve.state!=="reserved")return reply({state:reserve.state});
   // Fixed host, no user-supplied URLs, no redirects, no automatic retry.
   const url=new URL("https://api.search.brave.com/res/v1/web/search");
-  for(const [k,v] of Object.entries({q:topics[data.topic],country:"AR",search_lang:"es",ui_lang:"es-AR",count:"10",safesearch:"strict",result_filter:"web",text_decorations:"false"}))url.searchParams.set(k,v);
+  for(const [k,v] of Object.entries({q:query,country:"AR",search_lang:"es",ui_lang:"es-AR",count:"10",safesearch:"strict",result_filter:"web",text_decorations:"false"}))url.searchParams.set(k,v);
   let upstream:Response;
   try{upstream=await fetch(url,{headers:{Accept:"application/json","X-Subscription-Token":key},redirect:"error",signal:AbortSignal.timeout(10000)});}catch{return reply({state:"provider_unavailable",reserved:true});}
   if(!upstream.ok)return reply({state:"provider_error",provider_status:upstream.status,reserved:true});
