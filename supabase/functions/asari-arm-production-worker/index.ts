@@ -18,20 +18,28 @@ async function serviceRpc(name:string,body:Record<string,unknown>){
  const r=await fetch(url+"/rest/v1/rpc/"+name,{method:"POST",headers:{Authorization:"Bearer "+key,apikey:key,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(12000),redirect:"error"});
  if(!r.ok)throw Error("rpc_failed");return await r.json();
 }
-async function directory(){
+async function directoryRequest(provider:string){
  const query='[out:json][timeout:18][maxsize:16777216];nwr["amenity"~"^(school|college|university|training)$"]["name"~"(param.dic|socorrismo|primeros auxilios|emergencias m.dicas|formaci.n en salud)",i]["website"](-36.9,-60.5,-33.8,-56.7);out tags 40;';
- const url=new URL("https://overpass.private.coffee/api/interpreter");url.searchParams.set("data",query);
+ const url=new URL("https://"+provider+"/api/interpreter");url.searchParams.set("data",query);
  const r=await fetch(url,{headers:{"User-Agent":"ASARI ARM institutional directory pilot/1.0","Accept":"application/json"},signal:AbortSignal.timeout(25000),redirect:"error"});
  if(!r.ok)return {research_http:r.status,research_error:"upstream_http"};
  if(!r.headers.get("content-type")?.includes("json"))return {research_http:r.status,research_error:"invalid_content_type"};
  const reader=r.body?.getReader();if(!reader)return {research_http:r.status};const chunks:Uint8Array[]=[];let size=0;
- for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>300000){await reader.cancel();return {research_http:r.status};}chunks.push(value);}
+ for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>300000){await reader.cancel();return {research_http:r.status,research_error:"response_limit"};}chunks.push(value);}
  const bytes=new Uint8Array(size);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.length;}
  let data;try{data=JSON.parse(new TextDecoder().decode(bytes));}catch{return {research_http:r.status,research_error:"invalid_json"};}
  if(!Array.isArray(data?.elements)||data.remark)return {research_http:r.status,research_error:"invalid_directory_payload"};
  // Store only institutional name and public website from the explicitly licensed directory, not contact tags.
  const elements=data.elements.slice(0,40).filter((x:Record<string,unknown>)=>["node","way","relation"].includes(String(x.type))).map((x:{id:number;type:string;tags?:{name?:string;website?:string}})=>({id:x.id,tags:{origin:x.type,name:String(x.tags?.name||"").slice(0,150),website:String(x.tags?.website||"").slice(0,600)}}));
- return {research_http:200,research_data:{elements}};
+ return {research_http:200,research_provider:provider,research_data:{elements}};
+}
+async function directory(){
+ let failure:Record<string,unknown>={research_error:"network_or_read_error"};
+ for(const provider of ["overpass.private.coffee","overpass-api.de"]){
+  try{const result=await directoryRequest(provider);if("research_data" in result)return result;failure={...result,research_provider:provider};if(result.research_http===429)break;}
+  catch(e){failure={research_provider:provider,research_error:e instanceof Error && (e.name==="TimeoutError"||e.name==="AbortError")?"timeout":"network_or_read_error"};}
+ }
+ return failure;
 }
 Deno.serve(async req=>{
  if(req.method!=="POST")return reply({state:"method_not_allowed"},405);
