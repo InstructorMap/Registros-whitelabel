@@ -34,6 +34,8 @@ jobs:
           except Exception:
               raise SystemExit('ARM worker unavailable or authorization rejected')
           print(json.dumps({k:result.get(k) for k in ('state','metrics','research','new_findings')}))
+          if result.get('research') in ('failed','discarded'):
+              raise SystemExit('ARM prospecting failed or was discarded; inspect worker diagnostics')
           if result.get('state') not in ('completed','partial','already_ran','paused'):
               raise SystemExit('ARM worker did not complete')
           PY
