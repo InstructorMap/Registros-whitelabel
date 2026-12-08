@@ -4,14 +4,15 @@
 const allowed=new Set(["remaep.com","www.remaep.com"]);
 const categories={a1:"Profesionales y técnicos",a2:"Diplomaturas y capacitaciones",a3:"Estudiantes",a4:"Formadores e instructores"};
 const answers={
- home:{text:"¡Hola! Soy IRIS, el asistente de orientación de REMAEP. ¿En qué podemos ayudarte?",choices:[["individual","Quiero matricularme"],["instructor","Soy instructor independiente"],["institution","Tengo un instituto"],["verify","Quiero verificar un certificado"],["human","Hablar con el equipo"]]},
+ home:{text:"¡Hola! Soy IRIS, el asistente de orientación de REMAEP. ¿En qué podemos ayudarte?",choices:[["individual","Quiero matricularme"],["instructor","Soy instructor independiente"],["institution","Tengo un instituto"],["fees","Consultar aranceles vigentes"],["verify","Quiero verificar un certificado"],["human","Hablar con el equipo"]]},
  individual:{text:"La categoría depende de tu formación. La matriculación está sujeta a revisión documental y no reemplaza habilitaciones oficiales.",choices:Object.entries(categories).map(([k,v])=>[k,v]).concat([["orientation","No sé qué categoría me corresponde"]])},
  instructor:{text:"Podemos orientarte sobre la categoría A4 y sobre el programa de certificaciones para tus capacitaciones. No necesitás tener un instituto grande ni dejar de utilizar tu sistema actual.",choices:[["a4","Consultar matriculación A4"],["institution","Digitalizar o complementar mis certificaciones"],["human","Conversar con el equipo"]]},
  institution:{text:"REMAEP ofrece opciones de certificación verificable, gestión de egresados e identidad institucional. Si ya utilizás QR o una plataforma, podemos evaluar servicios complementarios. Las condiciones se revisan según tu actividad.",choices:[["institution-form","Solicitar información institucional"],["institution-program","Ver el programa"],["human","Hablar sobre mi proyecto"]]},
+ fees:{text:"Los aranceles se consultan en la sección oficial, donde se muestran los valores vigentes. No se cotizan importes estimados en este chat.",choices:[["fees-route","Ver aranceles oficiales"],["individual","Elegir categoría"]]},
  verify:{text:"Podés usar el validador público del registro. IRIS no comprueba matrículas ni documentos dentro de esta conversación.",choices:[["verify-route","Abrir verificador"],["home","Otra consulta"]]},
  human:{text:"Podés iniciar voluntariamente una conversación con el equipo de REMAEP en WhatsApp. El enlace prepara un mensaje genérico; vos decidís si enviarlo. También podés utilizar los formularios oficiales.",choices:[["whatsapp","Abrir WhatsApp"],["orientation","Orientación individual"],["institution-form","Consulta institucional"]]}
 };
-for(const [key,label] of Object.entries(categories))answers[key]={text:"La categoría "+key.toUpperCase()+" corresponde a "+label.toLowerCase()+". Podés iniciar el trámite oficial o solicitar orientación si tenés dudas. La categoría definitiva depende de la documentación.",choices:[["enroll","Iniciar trámite"],["orientation-"+key,"Solicitar orientación"],["home","Otra consulta"]]};
+for(const [key,label] of Object.entries(categories))answers[key]={text:"La categoría "+key.toUpperCase()+" corresponde a "+label.toLowerCase()+". Podés iniciar el trámite oficial o solicitar orientación si tenés dudas. La categoría definitiva depende de la documentación.",choices:[["enroll","Iniciar trámite"],["fees","Consultar aranceles"],["orientation-"+key,"Solicitar orientación"],["home","Otra consulta"]]};
 let mounted=false;
 function eligible(){return allowed.has(location.hostname)&&window.tenantSlugActivo==="remaep"&&!!window.tenantConfigGlobal&&typeof window.switchSection==="function";}
 function special(){const p=new URLSearchParams(location.search);return ["inscripcion","preautorizadas","promo_hash","mat"].some(k=>p.has(k))||!!location.hash;}
@@ -50,7 +51,8 @@ function init(){
  const close=element("button","iris-close","×");close.type="button";close.setAttribute("aria-label","Cerrar orientación");head.append(logo,brand,close);
  const body=element("div","iris-body"),reply=element("p","iris-reply"),options=element("div","iris-options");
  reply.setAttribute("role","status");reply.setAttribute("aria-live","polite");options.setAttribute("aria-label","Opciones de consulta");
- body.append(reply,options,element("p","iris-note","Asistente guiado, no una persona. No guarda esta conversación ni solicita datos personales. Las solicitudes se registran únicamente en los formularios oficiales con tu autorización."));
+ const question=element("form"),field=element("input"),ask=element("button","iris-choice","Consultar");field.type="text";field.maxLength=160;field.placeholder="Ej.: cuánto cuesta matricularme";field.setAttribute("aria-label","Consulta de orientación");ask.type="submit";question.append(field,ask);question.style.display="grid";question.style.gap="8px";
+ body.append(reply,question,options,element("p","iris-note","Asistente guiado, no una persona. No guarda esta conversación ni solicita datos personales. Las solicitudes se registran únicamente en los formularios oficiales con tu autorización."));
  dialog.append(head,body);document.body.append(launch,dialog);
  let currentCategory="",context="general";
  function closeDialog(){if(dialog.open)dialog.close();}
@@ -60,6 +62,7 @@ function init(){
  }
  function orientation(key){const u=new URL("/interes-remaep.html",location.origin);if(categories[key])u.searchParams.set("campaign",key);u.hash="intake";return u.href;}
  function action(key){
+  if(key==="fees-route"){navigate("seccion-inicio","#seccion-aranceles");return;}
   if(key==="enroll"){navigate("seccion-inscripcion");return;}
   if(key==="verify-route"){navigate("seccion-verificacion");return;}
   if(key==="institution-form"){navigate("seccion-convenios-b2b","#wl-institute-interest");return;}
@@ -67,6 +70,7 @@ function init(){
   if(key==="whatsapp"){return;}
   render(key);
  }
+ question.addEventListener("submit",e=>{e.preventDefault();const q=field.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();field.value="";if(!q.trim())return;const cat=q.match(/\ba[1-4]\b/);if(/arancel|precio|cuanto|costo|pago/.test(q))render("fees");else if(/verific|validar/.test(q))render("verify");else if(/instituto|convenio|egresados|certificaci/.test(q))render("institution");else if(cat)render(cat[0]);else if(/instructor|formador/.test(q))render("instructor");else if(/estudiante/.test(q))render("a3");else if(/matricul|requisito|inscri/.test(q))render("individual");else render("human");});
  function render(key){
   const item=answers[key]||answers.home;
   if(categories[key])currentCategory=key;
