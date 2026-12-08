@@ -22,12 +22,13 @@ async function directory(){
  const query='[out:json][timeout:18][maxsize:16777216];nwr["amenity"~"^(school|college|university|training)$"]["name"~"(param.dic|socorrismo|primeros auxilios|emergencias m.dicas|formaci.n en salud)",i]["website"](-36.9,-60.5,-33.8,-56.7);out tags 40;';
  const url=new URL("https://overpass.private.coffee/api/interpreter");url.searchParams.set("data",query);
  const r=await fetch(url,{headers:{"User-Agent":"ASARI ARM institutional directory pilot/1.0","Accept":"application/json"},signal:AbortSignal.timeout(25000),redirect:"error"});
- if(!r.ok||!r.headers.get("content-type")?.includes("json"))return {research_http:r.status};
+ if(!r.ok)return {research_http:r.status,research_error:"upstream_http"};
+ if(!r.headers.get("content-type")?.includes("json"))return {research_http:r.status,research_error:"invalid_content_type"};
  const reader=r.body?.getReader();if(!reader)return {research_http:r.status};const chunks:Uint8Array[]=[];let size=0;
  for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>300000){await reader.cancel();return {research_http:r.status};}chunks.push(value);}
  const bytes=new Uint8Array(size);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.length;}
- const data=JSON.parse(new TextDecoder().decode(bytes));
- if(!Array.isArray(data.elements)||data.remark)return {research_http:r.status};
+ let data;try{data=JSON.parse(new TextDecoder().decode(bytes));}catch{return {research_http:r.status,research_error:"invalid_json"};}
+ if(!Array.isArray(data?.elements)||data.remark)return {research_http:r.status,research_error:"invalid_directory_payload"};
  // Store only institutional name and public website from the explicitly licensed directory, not contact tags.
  const elements=data.elements.slice(0,40).filter((x:Record<string,unknown>)=>["node","way","relation"].includes(String(x.type))).map((x:{id:number;type:string;tags?:{name?:string;website?:string}})=>({id:x.id,tags:{origin:x.type,name:String(x.tags?.name||"").slice(0,150),website:String(x.tags?.website||"").slice(0,600)}}));
  return {research_http:200,research_data:{elements}};
@@ -41,7 +42,8 @@ Deno.serve(async req=>{
  if(reservation.state!=="reserved")return reply({state:reservation.state});
  const payload:Record<string,unknown>={run_id:reservation.run_id};
  try{const r=await fetch("https://hiirhuohxpzsphlduypo.supabase.co/functions/v1/asari-arm-aggregate",{method:"POST",headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(15000)});if(r.ok){const x=await r.json();if(typeof x.period_start==="string"&&Number.isSafeInteger(x.renmcycf)&&Number.isSafeInteger(x.relam))payload.metrics={period_start:x.period_start,renmcycf:x.renmcycf,relam:x.relam};}}catch{}
- if(reservation.research){try{Object.assign(payload,await directory());}catch{}}
+ if(reservation.research){try{Object.assign(payload,await directory());}catch(e){payload.research_error=e instanceof Error && (e.name==="TimeoutError"||e.name==="AbortError")?"timeout":"network_or_read_error";}
+ if(payload.research_error)console.warn("ARM_DIRECTORY_FAILURE "+JSON.stringify({http:payload.research_http??null,reason:payload.research_error}));}
  const result=await serviceRpc("asari_arm_worker",{p_op:"finish",p_payload:payload});
  console.info("ARM_PRODUCTION_WORKER "+JSON.stringify({state:result.state,metrics:result.metrics,research:result.research}));
  return reply(result);
