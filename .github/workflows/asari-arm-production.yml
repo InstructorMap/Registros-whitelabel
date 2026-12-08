@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '31 9 * * *'
+    - cron: '31 15 * * *' # Recovery window if the daily directory run was skipped
   push:
     branches: [main]
     paths: ['.github/workflows/asari-arm-production.yml']
