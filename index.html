@@ -4241,6 +4241,13 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
         const payload={visitor,session,event:crypto.randomUUID(),type,section,device,source,...extra};
         queue=queue.then(async()=>{if(localStorage.getItem(key)!=="yes")return;const post=p=>fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(p),keepalive:true,signal:AbortSignal.timeout(7000)});if(fresh&&(type==="engagement"||type==="marketing"))await post({visitor,session:payload.session,event:crypto.randomUUID(),type:"page_view",section:"inicio",device,source});const r=await post(payload);if(!r.ok&&once&&payload.session===seenSession)seen.delete(marker);}).catch(()=>{if(once&&payload.session===seenSession)seen.delete(marker);});
       }
+      // IRIS web: reuse the consented analytics pipeline, never submit raw queries.
+      const irisSignals=new Set(["open","query-recognized","query-unrecognized","suggestion-individual","suggestion-fees","suggestion-institution","suggestion-benefits","suggestion-verify","handoff-enroll","handoff-institution","handoff-orientation","handoff-whatsapp","accepted-enrollment","accepted-institution"]);
+      window.addEventListener("wl:iris-analytics",e=>{
+        const target=e.detail?.target;
+        if(typeof target!=="string"||!irisSignals.has(target)||navigator.globalPrivacyControl||navigator.doNotTrack==="1"||document.documentElement.dataset.wlSpecialRegistration==="1")return;
+        send("engagement","iris-web",true,{kind:"click",target});
+      });
       send("page_view","inicio");
       // First-touch campaign codes are allowlisted; arbitrary UTM text is never transmitted.
       const params=new URLSearchParams(location.search),campaigns=new Set(["remaep-a1","remaep-a2","remaep-a3","remaep-a4","remaep-institutos","remaep-institutos-demo","remaep-institutos-certificados"]),channels=new Set(["whatsapp","facebook","instagram","google","email","arm"]);
@@ -4300,7 +4307,7 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
     }
     const control=document.createElement("button");control.type="button";control.textContent="Privacidad de estadísticas";control.style.cssText="font:inherit;font-size:12px;text-decoration:underline;cursor:pointer;background:transparent;color:inherit;border:0;padding:8px;";
     const panel=document.createElement("div");panel.hidden=true;panel.style.cssText="position:fixed;bottom:16px;left:16px;right:16px;max-width:420px;z-index:99999;background:#fff;color:#172033;border:1px solid #cbd5e1;border-radius:12px;padding:16px;box-shadow:0 4px 20px #0002;font:14px system-ui;";
-    const msg=document.createElement("p");msg.textContent="¿Aceptás estadísticas de navegación para mejorar el portal? Medimos secciones, botones, tiempo activo, desplazamiento aproximado, campañas identificadas y pruebas de textos de navegación; nunca valores de campos, documentos ni grabaciones de pantalla. Podés cambiar tu elección.";
+    const msg=document.createElement("p");msg.textContent="¿Aceptás estadísticas de navegación para mejorar el portal? Medimos secciones, botones, tiempo activo, desplazamiento aproximado, campañas y acciones de orientación de IRIS (sin el texto de tus consultas); nunca valores de campos, documentos ni grabaciones de pantalla. Podés cambiar tu elección.";
     panel.append(msg);
     for(const [label,value] of [["Aceptar","yes"],["Rechazar","no"]]){const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText="padding:8px 12px;margin:8px 8px 0 0;border:1px solid #64748b;border-radius:6px;background:#fff;color:#172033;cursor:pointer";b.addEventListener("click",()=>{try{const old=localStorage.getItem(key);localStorage.setItem(key,value);localStorage.setItem(legacyKey,value);localStorage.setItem("wl-analytics-consent-remaep-v2",value);if(value==="no"){localStorage.removeItem("wl-av-remaep-v2");sessionStorage.removeItem("wl-as-remaep-v2");sessionStorage.removeItem("wl-remaep-demo-ab-v1");localStorage.removeItem("wl-av-remaep");sessionStorage.removeItem("wl-as-remaep");}panel.hidden=true;if(value==="yes"&&old!=="yes")location.reload();}catch{panel.hidden=true;}});panel.append(b);}
     control.addEventListener("click",()=>{panel.hidden=!panel.hidden;});
