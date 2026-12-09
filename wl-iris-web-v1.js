@@ -342,14 +342,19 @@ function init(){
   });
  }
  function orientation(key){const u=new URL("/interes-remaep.html",location.origin);if(categories[key])u.searchParams.set("campaign",key);u.hash="intake";return u.href;}
+ // Only coarse allowlisted events, no text, contact details or identifiers.
+ const handoffs={enroll:0,institution:0};
+ function signal(target){if(eligible()&&!special())window.dispatchEvent(new CustomEvent("wl:iris-analytics",{detail:{target}}));}
+ function recordHandoff(kind){handoffs[kind]=Date.now();signal("handoff-"+kind);}
+ function recentHandoff(kind){const time=handoffs[kind];handoffs[kind]=0;return time>0&&Date.now()-time<1800000;}
  function action(key){
   if(key==="categories-route"){navigate("seccion-categorias");return;}
   if(key==="institutional-route"){navigate("seccion-institucional");return;}
   if(key==="tracking-route"){navigate("seccion-tracking");return;}
   if(key==="fees-route"){navigate("seccion-inicio","#seccion-aranceles");return;}
-  if(key==="enroll"){navigate("seccion-inscripcion");return;}
+  if(key==="enroll"){recordHandoff("enroll");navigate("seccion-inscripcion");return;}
   if(key==="verify-route"){navigate("seccion-verificacion");return;}
-  if(key==="institution-form"){navigate("seccion-convenios-b2b","#wl-institute-interest");return;}
+  if(key==="institution-form"){recordHandoff("institution");navigate("seccion-convenios-b2b","#wl-institute-interest");return;}
   if(key==="institution-program"){navigate("seccion-convenios-b2b");return;}
   if(key==="whatsapp"){return;}
   render(key);
@@ -360,7 +365,7 @@ function init(){
   const q=field.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();if(!q)return;
   field.value="";ask.disabled=true;field.readOnly=true;setVisual("pensando");reply.textContent="Estoy buscando la orientación adecuada…";options.replaceChildren();
   // Brief visual transition for the local rules, not a remote AI request.
-  queryTimer=setTimeout(()=>{cancelQuery();if(!dialog.open)return;const key=resolveContext(q,session);const explicit=q.match(/\ba[1-4]\b/);if(explicit&&["fees","individual-fees"].includes(key)){session={...session,category:explicit[0],audience:"individual"};}render(key);},motion.matches?0:350);
+  queryTimer=setTimeout(()=>{cancelQuery();if(!dialog.open)return;const key=resolveContext(q,session);signal(key==="unrecognized"?"query-unrecognized":"query-recognized");const explicit=q.match(/\ba[1-4]\b/);if(explicit&&["fees","individual-fees"].includes(key)){session={...session,category:explicit[0],audience:"individual"};}render(key);},motion.matches?0:350);
  });
  function render(key){
   cancelQuery();
@@ -380,6 +385,7 @@ function init(){
      const configured=contactHref("float-wpp");let contact=null;try{if(configured&&configured!=="#"){const u=new URL(configured,location.href);if(u.protocol==="https:"&&["wa.me","api.whatsapp.com","web.whatsapp.com"].includes(u.hostname)){u.searchParams.set("text",msg);contact=u.href;}}}catch{}
      if(!contact)continue;else{b.href=contact;b.target="_blank";b.rel="noopener noreferrer";}
     }else b.href=orientation(id.startsWith("orientation-")?id.slice(12):currentCategory);
+    b.addEventListener("click",e=>{if(e.isTrusted)signal(id==="whatsapp"?"handoff-whatsapp":"handoff-orientation");});
    }else{b=element("button","iris-choice",label);b.type="button";b.addEventListener("click",()=>action(id));}
    options.append(b);
   }
@@ -424,7 +430,7 @@ function init(){
   suggestionTimer=setTimeout(()=>{
    suggestionTimer=0;pendingTopic=null;
    if(!suggestionAllowed()||visibleTopic()!==key||shownTopics.has(key))return;
-   shownTopics.add(key);suggestionCount++;suggestedTopic=key;
+   shownTopics.add(key);suggestionCount++;suggestedTopic=key;signal("suggestion-"+key);
    launch.dataset.suggestion=key;launchHint.textContent=proactiveTopics[key].label;
   },12000);
  }
@@ -457,7 +463,7 @@ function init(){
  document.addEventListener("visibilitychange",scheduleSuggestion);
  window.addEventListener("pagehide",()=>{cancelAnimationFrame(suggestionFrame);cancelSuggestion();});
  function visibility(){const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();const help=document.getElementById("wl-iris-inline-help");if(help){help.hidden=special()||!eligible();if(help.hidden)help.open=false;}scheduleSuggestion();}
- launch.addEventListener("click",()=>{if(!eligible()||special()||launch.hidden)return;const topic=suggestedTopic;cancelSuggestion();render(topic|| (session.topic==="home"?"home":"resume"));dialog.showModal();close.focus();if(voiceEnabled)speakResponse(reply.textContent,visualState);});
+ launch.addEventListener("click",()=>{if(!eligible()||special()||launch.hidden)return;const topic=suggestedTopic;signal("open");cancelSuggestion();render(topic|| (session.topic==="home"?"home":"resume"));dialog.showModal();close.focus();if(voiceEnabled)speakResponse(reply.textContent,visualState);});
  close.addEventListener("click",()=>{
   if(closeTimer)return;stopListening();stopSpeech();cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
  });
@@ -475,9 +481,9 @@ function init(){
   const dismiss=element("button",null,"×");dismiss.type="button";dismiss.setAttribute("aria-label","Cerrar aviso de IRIS");dismiss.addEventListener("click",clearFeedback);
   box.append(image,content,dismiss);document.body.append(box);feedbackTimer=setTimeout(clearFeedback,12000);
  }
- window.addEventListener("wl-enrollment-complete",()=>showFeedback("celebrando","¡Recibimos tu expediente! Queda pendiente la revisión documental.","seccion-inscripcion"));
+ window.addEventListener("wl-enrollment-complete",()=>{if(recentHandoff("enroll"))signal("accepted-enrollment");showFeedback("celebrando","¡Recibimos tu expediente! Queda pendiente la revisión documental.","seccion-inscripcion");});
  window.addEventListener("wl-enrollment-error",()=>showFeedback("preocupacion","No se pudo completar el envío. Revisá el aviso del formulario e intentá nuevamente.","seccion-inscripcion"));
- window.addEventListener("wl:institution-lead-accepted",()=>showFeedback("celebrando","¡Recibimos tu consulta institucional! El equipo podrá contactarte.","seccion-convenios-b2b"));
+ window.addEventListener("wl:institution-lead-accepted",()=>{if(recentHandoff("institution"))signal("accepted-institution");showFeedback("celebrando","¡Recibimos tu consulta institucional! El equipo podrá contactarte.","seccion-convenios-b2b");});
  window.addEventListener("wl:service-change",clearFeedback);
  const legacyButton=document.querySelector("#floatingMenu .main-float");legacyButton?.addEventListener("click",e=>{if(!launch.hidden){e.preventDefault();e.stopImmediatePropagation();launch.click();}},true);
  window.addEventListener("wl:service-change",visibility);window.addEventListener("popstate",visibility);window.addEventListener("hashchange",visibility);
