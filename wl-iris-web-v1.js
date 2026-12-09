@@ -189,12 +189,21 @@ function pickSuggestion(candidates,viewportHeight){
  if(!(viewportHeight>0))return null;
  return candidates.filter(x=>Object.prototype.hasOwnProperty.call(proactiveTopics,x.key)&&x.active&&x.height>=Math.min(160,viewportHeight*.28)).sort((a,b)=>b.height-a.height)[0]?.key||null;
 }
-let mounted=false;
+function normalizeIrisSettings(raw){
+ const row=raw||{};
+ return {enabled:row.enabled!==false,proactive:row.proactive!==false,voice_available:row.voice_available!==false,greeting:typeof row.greeting==="string"?row.greeting.trim().slice(0,300):"",dwell_seconds:Number.isInteger(row.dwell_seconds)&&row.dwell_seconds>=8&&row.dwell_seconds<=60?row.dwell_seconds:12,max_suggestions:Number.isInteger(row.max_suggestions)&&row.max_suggestions>=0&&row.max_suggestions<=3?row.max_suggestions:3};
+}
+let mounted=false,mounting=false;
 function eligible(){return allowed.has(location.hostname)&&window.tenantSlugActivo==="remaep"&&!!window.tenantConfigGlobal&&typeof window.switchSection==="function";}
 function special(){const p=new URLSearchParams(location.search);return ["inscripcion","preautorizadas","promo_hash","mat"].some(k=>p.has(k))||!!location.hash;}
 function element(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt)x.textContent=txt;return x;}
-function init(){
- if(mounted||!eligible())return;mounted=true;
+async function init(){
+ if(mounted||mounting||!eligible()||!window.currentTenantId||!window.db)return;mounting=true;
+ let settings;
+ const tenant=window.currentTenantId;
+ try{const {data,error}=await window.db.from("wl_iris_settings").select("enabled,proactive,voice_available,greeting,dwell_seconds,max_suggestions").eq("tenant_id",tenant).maybeSingle();if(error){mounting=false;return;}settings=normalizeIrisSettings(data);}catch{mounting=false;return;}
+ mounting=false;if(!eligible()||tenant!==window.currentTenantId||!settings.enabled)return;mounted=true;
+ if(settings.greeting)answers.home={...answers.home,text:settings.greeting};
  const style=element("style");style.textContent=`
  #wl-iris-launch{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1100;display:flex;align-items:center;gap:9px;min-height:54px;max-width:calc(100vw - 24px);border:1px solid #caa34f;background:linear-gradient(145deg,#12264c,#06142d);color:#fff;border-radius:30px;padding:4px 13px 4px 4px;font:700 14px system-ui;box-shadow:0 8px 24px #0004;cursor:pointer}
  html.wl-iris-contact-active #floatingMenu{display:none!important}
@@ -273,17 +282,17 @@ function init(){
  const voiceTools=element("div","iris-voice-tools"),mic=element("button","iris-choice","🎙 Hablar"),voice=element("button","iris-choice","🔈 Activar voz"),repeat=element("button","iris-choice","Escuchar respuesta"),voiceStatus=element("p","iris-note");
  for(const b of [mic,voice,repeat])b.type="button";
  mic.setAttribute("aria-pressed","false");voice.setAttribute("aria-pressed","false");voiceStatus.setAttribute("role","status");voiceTools.append(mic,voice,repeat);
- const suggestionPreference=element("button","iris-preferences","Desactivar sugerencias de IRIS");suggestionPreference.type="button";suggestionPreference.setAttribute("aria-pressed","false");
+ const suggestionPreference=element("button","iris-preferences","Desactivar sugerencias de IRIS");suggestionPreference.type="button";suggestionPreference.setAttribute("aria-pressed","false");suggestionPreference.hidden=!settings.proactive||settings.max_suggestions===0;
  body.append(visual,contextHint,reply,voiceTools,voiceStatus,question,options,suggestionPreference,element("p","iris-note","Asistente automatizado. Recuerda únicamente el tema y la categoría consultada mientras esta página esté abierta. No conserva mensajes ni solicita datos personales. Podés reiniciar la orientación en cualquier momento."));
  dialog.append(head,body);document.body.append(launch,dialog);
  let currentCategory="",context="general",queryTimer=0,closeTimer=0,session=freshSession();
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
  const synthesis=window.speechSynthesis;
- const canListen=!!Recognition&&window.isSecureContext;
- const canSpeak=!!synthesis&&typeof window.SpeechSynthesisUtterance==="function";
+ const canListen=settings.voice_available&&!!Recognition&&window.isSecureContext;
+ const canSpeak=settings.voice_available&&!!synthesis&&typeof window.SpeechSynthesisUtterance==="function";
  let recognition=null,listening=false,voiceEnabled=false,speechGeneration=0,utterance=null;
  mic.hidden=!canListen;voice.hidden=!canSpeak;repeat.hidden=!canSpeak;
- voiceStatus.textContent=canListen?"El micrófono es opcional. El navegador puede procesar el audio en línea. No dictes datos personales.":"Podés escribir tu consulta. El micrófono no está disponible en este navegador.";
+ voiceStatus.textContent=!settings.voice_available?"La orientación está disponible por escrito.":canListen?"El micrófono es opcional. El navegador puede procesar el audio en línea. No dictes datos personales.":"Podés escribir tu consulta. El micrófono no está disponible en este navegador.";
  function stopListening(){
   const active=recognition;recognition=null;listening=false;mic.setAttribute("aria-pressed","false");mic.textContent="🎙 Hablar";
   if(active)try{active.abort();}catch{}
@@ -398,6 +407,7 @@ function init(){
  function resetSuggestion(){suggestedTopic=null;launch.removeAttribute("data-suggestion");launchHint.textContent="Asistente virtual";}
  function cancelSuggestion(){clearTimeout(suggestionTimer);suggestionTimer=0;pendingTopic=null;resetSuggestion();}
  function suggestionAllowed(){
+  if(!settings.proactive||settings.max_suggestions===0||suggestionCount>=settings.max_suggestions)return false;
   const editing=document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]")||false;
   return canSuggest({eligible:eligible(),special:special(),hidden:launch.hidden,dialogOpen:dialog.open,documentHidden:document.hidden,editing,guiding:!!guideTarget||!!document.getElementById("wl-iris-feedback")||!!document.getElementById("mobile-menu")?.classList.contains("open")||!!document.querySelector("dialog[open]")||document.documentElement.classList.contains("wl-demo-doc-visible"),disabled:suggestionsDisabled,count:suggestionCount});
  }
@@ -419,7 +429,7 @@ function init(){
  }
  function evaluateSuggestion(){
   suggestionFrame=0;
-  if(!suggestionAllowed()&&!(suggestedTopic&&suggestionCount===3&&canSuggest({eligible:eligible(),special:special(),hidden:launch.hidden,dialogOpen:dialog.open,documentHidden:document.hidden,editing:!!document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]"),guiding:!!guideTarget||!!document.getElementById("wl-iris-feedback")||!!document.getElementById("mobile-menu")?.classList.contains("open")||!!document.querySelector("dialog[open]")||document.documentElement.classList.contains("wl-demo-doc-visible"),disabled:suggestionsDisabled,count:2}))){cancelSuggestion();return;}
+  if(!suggestionAllowed()){cancelSuggestion();return;}
   const key=visibleTopic();
   if(suggestedTopic===key&&key)return;
   if(suggestedTopic)resetSuggestion();
@@ -432,7 +442,7 @@ function init(){
    if(!suggestionAllowed()||visibleTopic()!==key||shownTopics.has(key))return;
    shownTopics.add(key);suggestionCount++;suggestedTopic=key;signal("suggestion-"+key);
    launch.dataset.suggestion=key;launchHint.textContent=proactiveTopics[key].label;
-  },12000);
+  },settings.dwell_seconds*1000);
  }
  function scheduleSuggestion(){if(!suggestionFrame)suggestionFrame=requestAnimationFrame(evaluateSuggestion);}
  suggestionPreference.addEventListener("click",()=>{
