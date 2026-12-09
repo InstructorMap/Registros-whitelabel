@@ -34,6 +34,91 @@ Object.assign(answers,{
  greeting:{text:"¡Hola! Soy IRIS. ¿En qué puedo ayudarte?",choices:[["individual","Matriculación"],["tracking","Seguimiento"],["institution","Programa institucional"]]},
  farewell:{text:"¡Gracias por visitar REMAEP! Estoy disponible si necesitás otra orientación.",choices:[["home","Otra consulta"]]}
 });
+function classify(q){
+  const cat=q.match(/\ba[1-4]\b/);
+  if(/borrar.*datos|eliminar.*datos|cancel|dar.*baja|privacidad|datos personales/.test(q))return "privacy";
+  if(/validez|legal|obligatori|habilita|registro.*oficial|aval.*oficial/.test(q))return "legal";
+  if(/no (quiero|deseo|me interesa).*matricul/.test(q))return "objection";
+  if(/renov|renuev|vencid|caduc/.test(q))return "renewal";
+  if(/perdi|extravi|duplicado|reimpres/.test(q))return "replacement";
+  if(/ya.*pag|pague|comprobante|pago.*(realiz|confirm)/.test(q))return "payment";
+  if(/cuanto.*(tarda|demora|tiempo)|plazo|cuando.*(aprueb|entreg|emiten)/.test(q))return "duration";
+  if(/seguimiento|rastre|estado.*(tramite|expediente|solicitud)|mi.*(tramite|expediente|solicitud).*pendiente|mi.*(tramite|expediente)|no.*llego.*(carnet|credencial)/.test(q))return "tracking";
+  if(/beneficio|ventaja|que.*(recibo|obtengo)|para que.*matricul/.test(q))return "benefits";
+  if(/arancel|precio|cuanto.*(cuesta|sale)|costo|pag[oa]|cuotas|valor/.test(q))return "fees";
+  if(/verific|validar/.test(q))return "verify";
+  if(/contact|whatsapp|humano|persona|equipo/.test(q))return "human";
+  if(/instituto|convenio|egresados|certificaci|certificados.*qr|plataforma/.test(q))return "institution";
+  if(cat)return cat[0];
+  if(/instructor|formador|doy cursos|dict[oae].*curso/.test(q))return "instructor";
+  if(/paramedic|enfermer|auxiliar|estudi|tecnico|profesion|hice.*curso|diplomad|licenciad/.test(q))return "profile";
+  if(/matricul|requisito|inscri|documentos|documentacion|me anoto/.test(q))return "individual";
+  if(/^(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches)[ !.]*$/.test(q))return "greeting";
+  if(/^(gracias|muchas gracias|chau|adios|hasta luego)[ !.]*$/.test(q))return "farewell";
+  return "unrecognized";
+ }
+function freshSession(){return {audience:"general",category:"",topic:"home",history:[]};}
+function advanceSession(previous,key){
+ if(key==="home")return freshSession();
+ const next={...previous,history:[...previous.history]};
+ if(["instructor","institution","institution-fees","institution-requirements"].includes(key)){next.audience="institucional";next.category="";}
+ if(["profile","individual","individual-fees"].includes(key)){next.audience="individual";if(key!=="individual-fees")next.category="";}
+ if(Object.prototype.hasOwnProperty.call(categories,key)){next.category=key;next.audience="individual";}
+ if(!["greeting","farewell","unrecognized","resume","clarify","affirm","decline"].includes(key)){next.topic=key;if(next.history.at(-1)!==key)next.history=[...next.history,key].slice(-6);}
+ return next;
+}
+function resolveContext(q,session){
+ const text=q.replace(/[¿?¡!.,;:]+/g," ").replace(/\s+/g," ").trim();
+ if(/^(nueva consulta|empezar de nuevo|reiniciar|volver al inicio|otro tema)$/.test(text))return "home";
+ if(/^(si|dale|bueno|ok|de acuerdo|perfecto|claro|me interesa|quiero saber mas)$/.test(text))return "affirm";
+ if(/^(no|no gracias|ahora no|por ahora no)$/.test(text))return "decline";
+ const direct=classify(text);
+ const explicitInstitution=/institut|academia|capacitador|certificados|egresados|convenio|plataforma/.test(text);
+ const explicitIndividual=/mi matricula|matricularme|mi credencial|mi categoria|\ba[1-4]\b/.test(text);
+ const institutional=!explicitIndividual&&(explicitInstitution||session.audience==="institucional");
+ if(direct==="fees"&&institutional)return "institution-fees";
+ if(direct==="fees"&&explicitIndividual&&session.audience==="institucional")return "individual-fees";
+ if(direct==="fees"&&["renewal","renewal-fees"].includes(session.topic)&&!explicitInstitution)return "renewal-fees";
+ if(direct==="individual"&&institutional&&/requisit|document|necesito/.test(text))return "institution-requirements";
+ if(direct!=="unrecognized")return direct;
+ if(/^(y )?(cuanto|cuanto es|cuanto sale|cuanto cuesta|el precio|el valor|que precio|y el costo)$/.test(text)){
+  if(institutional)return "institution-fees";
+  return ["renewal","renewal-fees"].includes(session.topic)?"renewal-fees":"fees";
+ }
+ if(/^(y )?(como|como hago|que hago|que necesito|como sigo|como empiezo|por donde empiezo|cuales son los pasos)$/.test(text)){
+  if(institutional)return "institution-requirements";
+  if(["tracking","payment","renewal","replacement"].includes(session.topic))return session.topic;
+  if(session.topic!=="home")return "next-steps";
+  return "clarify";
+ }
+ if(/^(y )?(que incluye|que incluye eso|que me ofrecen|que me dan|para que sirve)$/.test(text))return institutional?"institution":"benefits";
+ if(/^(y )?(cuanto demora|cuanto tarda|en cuanto tiempo|cuando esta listo)$/.test(text))return "duration";
+ if(/^(y )?(cual|cual me corresponde|cual seria|que categoria|cual de las categorias)$/.test(text))return "profile";
+ return "unrecognized";
+}
+function contextAnswer(key,session){
+ const fallback=answers[key]||answers.unrecognized;
+ const cat=session.category;
+ const category=cat?cat.toUpperCase():"";
+ if(key==="individual-fees")return answers.fees;
+ if(key==="fees"&&cat)return {text:"Estás consultando por la categoría "+category+". Te muestro los aranceles oficiales vigentes; el importe y la categoría aplicables deben verificarse antes de iniciar el trámite.",choices:[["fees-route","Ver aranceles oficiales"],[cat,"Revisar categoría "+category],["orientation-"+cat,"Solicitar orientación"]]};
+ if(key==="next-steps")return {text:category?"Si querés continuar con la categoría "+category+", revisá su descripción oficial y los requisitos del formulario. La selección no implica aprobación.":"Podés comparar las categorías oficiales o solicitar orientación antes de iniciar el trámite.",choices:[["individual","Comparar categorías"],["enroll","Ver formulario"],["orientation","Solicitar orientación"]]};
+ if(key==="affirm"||key==="resume"){
+  const topic=session.topic;
+  const choices=topic==="home"?answers.home.choices:contextAnswer(topic,session).choices;
+  return {text:key==="resume"?"Podemos retomar la orientación anterior. Elegí cómo continuar.":"Perfecto. Elegí cuál de estas opciones querés continuar.",choices};
+ }
+ return fallback;
+}
+Object.assign(answers,{
+ "institution-fees":{text:"Si consultás por un instituto o capacitador, las condiciones del programa se revisan según la actividad y los servicios solicitados. No puedo aplicar un arancel de matrícula individual a una institución ni confirmar un presupuesto sin evaluación.",choices:[["institution-program","Ver programa"],["institution-form","Solicitar información institucional"],["human","Hablar con el equipo"]]},
+ "institution-requirements":{text:"Para avanzar como capacitador podés revisar el programa institucional y completar su formulario oficial. El equipo evaluará tu actividad y las opciones compatibles con tu sistema actual.",choices:[["institution-program","Ver programa"],["institution-form","Solicitar orientación institucional"]]},
+ "renewal-fees":{text:"Para una renovación, verificá las condiciones y aranceles vigentes con el registro. No puedo confirmar automáticamente el importe de renovación ni el vencimiento de una credencial.",choices:[["fees-route","Consultar aranceles"],["human","Consultar renovación"]]},
+ clarify:{text:"¿Te referís a una matriculación individual, a un trámite ya iniciado o al programa para capacitadores?",choices:[["individual","Matriculación"],["tracking","Trámite iniciado"],["institution","Programa institucional"]]},
+ decline:{text:"De acuerdo. No voy a iniciar ningún trámite. Si querés, podés consultar otro tema.",choices:[["home","Nueva consulta"],["human","Hablar con el equipo"]]},
+ resume:{text:"Retomemos tu orientación.",choices:[]},affirm:{text:"Elegí cómo continuar.",choices:[]},
+ "next-steps":{text:"Revisá las opciones oficiales para continuar.",choices:[["individual","Comparar categorías"],["orientation","Solicitar orientación"]]}
+});
 let mounted=false;
 function eligible(){return allowed.has(location.hostname)&&window.tenantSlugActivo==="remaep"&&!!window.tenantConfigGlobal&&typeof window.switchSection==="function";}
 function special(){const p=new URLSearchParams(location.search);return ["inscripcion","preautorizadas","promo_hash","mat"].some(k=>p.has(k))||!!location.hash;}
@@ -88,7 +173,7 @@ function init(){
  if(typeof source==="string"){try{const u=new URL(source,location.href);if(u.protocol==="https:"){logo.src=u.href;logo.hidden=false;logo.onerror=()=>logo.hidden=true;}}catch{}}
  brand.append(title,element("small",null,"Orientación automatizada"));
  const close=element("button","iris-close","×");close.type="button";close.setAttribute("aria-label","Cerrar orientación");head.append(logo,brand,close);
- const body=element("div","iris-body"),reply=element("p","iris-reply"),options=element("div","iris-options");
+ const body=element("div","iris-body"),reply=element("p","iris-reply"),options=element("div","iris-options"),contextHint=element("p","iris-note","Nueva orientación");
  reply.setAttribute("role","status");reply.setAttribute("aria-live","polite");options.setAttribute("aria-label","Opciones de consulta");
  const question=element("form"),field=element("input"),ask=element("button","iris-choice","Consultar");field.type="text";field.maxLength=160;field.placeholder="Ej.: cuánto cuesta matricularme";field.setAttribute("aria-label","Consulta de orientación");ask.type="submit";question.append(field,ask);question.style.display="grid";question.style.gap="8px";
  const visual=element("div","iris-visual"),character=element("img","iris-character"),visualText=element("div"),visualStatus=element("small",null,"Disponible para orientarte");
@@ -98,9 +183,9 @@ function init(){
  function setVisual(state,settle=0){if(!visualStates.has(state))state="reposo";clearTimeout(visualTimer);visualState=state;visualStatus.textContent=labels[state];const url=asset(motion.matches||document.hidden?"avatar":state);character.hidden=false;if(character.src!==url)character.src=url;if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
  character.onerror=()=>{if(character.src!==asset("avatar"))character.src=asset("avatar");else character.hidden=true;};motion.addEventListener?.("change",()=>{if(dialog.open)setVisual(visualState);});document.addEventListener("visibilitychange",()=>{if(dialog.open)setVisual(visualState);});
  field.addEventListener("input",()=>setVisual(field.value.trim()?"escuchando":"reposo"));
- body.append(visual,reply,question,options,element("p","iris-note","Asistente guiado, no una persona. No guarda esta conversación ni solicita datos personales. Las solicitudes se registran únicamente en los formularios oficiales con tu autorización."));
+ body.append(visual,contextHint,reply,question,options,element("p","iris-note","Asistente automatizado. Recuerda únicamente el tema y la categoría consultada mientras esta página esté abierta. No conserva mensajes ni solicita datos personales. Podés reiniciar la orientación en cualquier momento."));
  dialog.append(head,body);document.body.append(launch,dialog);
- let currentCategory="",context="general",queryTimer=0,closeTimer=0;
+ let currentCategory="",context="general",queryTimer=0,closeTimer=0,session=freshSession();
  function cancelQuery(){clearTimeout(queryTimer);queryTimer=0;ask.disabled=false;field.readOnly=false;}
  function closeDialog(){cancelQuery();clearTimeout(closeTimer);closeTimer=0;if(dialog.open)dialog.close();}
  function navigate(id,selector){
@@ -120,46 +205,22 @@ function init(){
   if(key==="whatsapp"){return;}
   render(key);
  }
- function classify(q){
-  const cat=q.match(/\ba[1-4]\b/);
-  if(/borrar.*datos|eliminar.*datos|cancel|dar.*baja|privacidad|datos personales/.test(q))return "privacy";
-  if(/validez|legal|obligatori|habilita|registro.*oficial|aval.*oficial/.test(q))return "legal";
-  if(/no (quiero|deseo|me interesa).*matricul/.test(q))return "objection";
-  if(/renov|renuev|vencid|caduc/.test(q))return "renewal";
-  if(/perdi|extravi|duplicado|reimpres/.test(q))return "replacement";
-  if(/ya.*pag|pague|comprobante|pago.*(realiz|confirm)/.test(q))return "payment";
-  if(/cuanto.*(tarda|demora|tiempo)|plazo|cuando.*(aprueb|entreg|emiten)/.test(q))return "duration";
-  if(/seguimiento|rastre|estado.*(tramite|expediente|solicitud)|mi.*(tramite|expediente|solicitud).*pendiente|mi.*(tramite|expediente)|no.*llego.*(carnet|credencial)/.test(q))return "tracking";
-  if(/beneficio|ventaja|que.*(recibo|obtengo)|para que.*matricul/.test(q))return "benefits";
-  if(/arancel|precio|cuanto.*(cuesta|sale)|costo|pag[oa]|cuotas|valor/.test(q))return "fees";
-  if(/verific|validar/.test(q))return "verify";
-  if(/contact|whatsapp|humano|persona|equipo/.test(q))return "human";
-  if(/instituto|convenio|egresados|certificaci|certificados.*qr|plataforma/.test(q))return "institution";
-  if(cat)return cat[0];
-  if(/instructor|formador|doy cursos|dict[oae].*curso/.test(q))return "instructor";
-  if(/paramedic|enfermer|auxiliar|estudi|tecnico|profesion|hice.*curso|diplomad|licenciad/.test(q))return "profile";
-  if(/matricul|requisito|inscri|documentos|documentacion|me anoto/.test(q))return "individual";
-  if(/^(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches)[ !.]*$/.test(q))return "greeting";
-  if(/^(gracias|muchas gracias|chau|adios|hasta luego)[ !.]*$/.test(q))return "farewell";
-  return "unrecognized";
- }
+
  question.addEventListener("submit",e=>{
   e.preventDefault();if(queryTimer||closeTimer)return;
   const q=field.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();if(!q)return;
   field.value="";ask.disabled=true;field.readOnly=true;setVisual("pensando");reply.textContent="Estoy buscando la orientación adecuada…";options.replaceChildren();
   // Brief visual transition for the local rules, not a remote AI request.
-  queryTimer=setTimeout(()=>{cancelQuery();if(!dialog.open)return;render(classify(q));},motion.matches?0:350);
+  queryTimer=setTimeout(()=>{cancelQuery();if(!dialog.open)return;render(resolveContext(q,session));},motion.matches?0:350);
  });
  function render(key){
   cancelQuery();
-  const item=answers[key]||answers.home;
-  if(categories[key])currentCategory=key;
-  if(key==="profile")currentCategory="";
-  if(key==="home"){currentCategory="";context="general";}
-  if(key==="instructor"||key==="institution")context="institucional";
-  if(key==="individual"){context="individual";currentCategory="";}
+  session=advanceSession(session,key);
+  currentCategory=session.category;context=session.audience;
+  const item=contextAnswer(key,session);
+  contextHint.textContent=session.topic==="home"?"Nueva orientación":session.audience==="institucional"?"Orientación a capacitadores":currentCategory?"Consulta de categoría "+currentCategory.toUpperCase():"Orientación en curso";
   reply.textContent=categories[key]?(categoryInfo(key)||"La descripción oficial no está disponible en este momento. Consultá al registro.")+"\n\nLa categoría definitiva depende de la evaluación documental.":item.text;options.replaceChildren();
-  const state=key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"||key==="benefits"?"credencial":categories[key]||key==="individual"?"documentacion":key==="fees"||key==="tracking"?"orientando":key==="unrecognized"?"preocupacion":"respondiendo";
+  const state=key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"||key==="benefits"?"credencial":categories[key]||key==="individual"?"documentacion":["fees","individual-fees","institution-fees","renewal-fees","tracking","next-steps","institution-requirements","resume"].includes(key)?"orientando":key==="unrecognized"?"preocupacion":"respondiendo";
   setVisual(state,4200);
   for(const [id,originalLabel] of item.choices){
    const label=categories[id]?categoryLabel(id):originalLabel;
@@ -174,10 +235,10 @@ function init(){
    options.append(b);
   }
   if(key==="human"){for(const [id,label] of [["float-mail","Enviar correo electrónico"],["float-fb","Visitar Facebook"],["float-ig","Visitar Instagram"]]){const href=contactHref(id);if(!href)continue;try{const u=new URL(href,location.href);if(!["https:","mailto:"].includes(u.protocol))continue;const link=element("a","iris-choice",label);link.href=u.href;if(u.protocol==="https:"){link.target="_blank";link.rel="noopener noreferrer";}options.append(link);}catch{}}}
-  if(key!=="home"){const back=element("button","iris-choice","Volver al inicio");back.type="button";back.addEventListener("click",()=>render("home"));options.append(back);}
+  if(key!=="home"){const back=element("button","iris-choice","Nueva consulta · borrar contexto");back.type="button";back.addEventListener("click",()=>render("home"));options.append(back);}
  }
  function visibility(){const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();}
- launch.addEventListener("click",()=>{if(!eligible()||special())return;render("home");dialog.showModal();close.focus();});
+ launch.addEventListener("click",()=>{if(!eligible()||special())return;render(session.topic==="home"?"home":"resume");dialog.showModal();close.focus();});
  close.addEventListener("click",()=>{
   if(closeTimer)return;cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
  });
