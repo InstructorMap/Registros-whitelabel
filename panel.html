@@ -779,6 +779,24 @@
                         </div>
                     </form>
                 </div>
+                <section id="wl-iris-admin" class="glass-card p-6 space-y-4" hidden>
+                  <h3 class="text-white font-bold text-xl">IRIS · Administración y mejora supervisada</h3>
+                  <p class="text-slate-300 text-sm">Configuración pública del asistente. Los cambios solo se publican cuando un administrador autorizado los guarda.</p>
+                  <form id="wl-iris-settings-form" class="space-y-3">
+                    <label class="flex items-center gap-2"><input type="checkbox" id="iris-enabled"> Asistente habilitado</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" id="iris-proactive"> Sugerencias contextuales</label>
+                    <label class="flex items-center gap-2"><input type="checkbox" id="iris-voice"> Permitir voz y micrófono (activación voluntaria)</label>
+                    <div><label for="iris-greeting">Mensaje de bienvenida (opcional)</label><textarea id="iris-greeting" maxlength="300" rows="3" placeholder="Dejar vacío para usar el mensaje institucional predeterminado"></textarea></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label for="iris-dwell">Segundos de espera (8–60)</label><input id="iris-dwell" type="number" min="8" max="60" required></div><div><label for="iris-max">Máximo de sugerencias (0–3)</label><input id="iris-max" type="number" min="0" max="3" required></div></div>
+                    <button id="iris-save" type="submit" disabled class="wl-arm-action">Aprobar y publicar configuración</button>
+                    <p id="iris-save-status" role="status" class="text-sm text-slate-300"></p>
+                  </form>
+                  <h4 class="text-white font-bold">Rendimiento · Últimos 7 días</h4>
+                  <div id="iris-metrics" class="wl-arm-grid"></div>
+                  <h4 class="text-white font-bold">Propuestas de revisión</h4>
+                  <div id="iris-review" class="space-y-2 text-sm text-slate-200"></div>
+                  <p class="text-xs text-slate-400">Señales de sesiones con consentimiento, no ventas. No se conserva el texto de consultas. Las propuestas son reglas exploratorias, no cambios autónomos de conocimiento.</p>
+                </section>
             </div>
 
             <!-- USUARIOS Y ROLES -->
@@ -3321,7 +3339,49 @@
             }
         }
 
+        const wlIrisAdmin=(()=>{
+          let seq=0,loadedTenant=null;const el=id=>document.getElementById(id);
+          const allowed=()=>!!adminUser?.activo&&["superadmin","director"].includes(adminUser.rol)&&window.tenantSlugActivo==="remaep"&&!!window.currentTenantId;
+          const reset=()=>{seq++;loadedTenant=null;el("wl-iris-admin").hidden=true;el("iris-save").disabled=true;el("iris-metrics").replaceChildren();el("iris-review").replaceChildren();el("iris-save-status").textContent="";};
+          function proposals(c){
+            if((c.open||0)<10)return ["Muestra insuficiente: reunir al menos 10 sesiones con apertura antes de evaluar el rendimiento."];
+            const p=[];
+            if((c["query-unrecognized"]||0)>=3)p.push("Revisar el catálogo de intenciones y ampliar las pruebas de preguntas frecuentes. No se conoce el texto de las consultas.");
+            if((c["handoff-enroll"]||0)+(c["handoff-institution"]||0)<3)p.push("Revisar claridad de las invitaciones a matriculación y al programa institucional.");
+            if((c["handoff-enroll"]||0)>=5&&(c["accepted-enrollment"]||0)===0)p.push("Auditar el recorrido de inscripción. Una derivación no prueba abandono ni pago.");
+            return p.length?p:["Sin propuestas prioritarias según las reglas actuales. Mantener seguimiento."];
+          }
+          function renderMetrics(data){
+            const c={};for(const x of data.targets||[])if(x.section==="iris-web"&&typeof x.target==="string")c[x.target]=Number(x.sessions)||0;
+            const root=el("iris-metrics");root.replaceChildren();
+            for(const [key,label] of [["open","Sesiones con apertura"],["query-recognized","Consultas reconocidas · sesiones"],["query-unrecognized","Consultas no reconocidas · sesiones"],["handoff-enroll","Derivaciones a inscripción"],["handoff-institution","Derivaciones institucionales"],["accepted-enrollment","Recepción de inscripción observada"],["accepted-institution","Consulta institucional recibida"]]){
+              const tile=document.createElement("div"),a=document.createElement("small"),b=document.createElement("strong");tile.className="wl-arm-tile";a.textContent=label;b.textContent=String(c[key]||0);tile.append(a,b);root.append(tile);
+            }
+            const review=el("iris-review");review.replaceChildren();for(const p of proposals(c)){const line=document.createElement("p");line.textContent=p;review.append(line);}
+          }
+          async function load(){
+            reset();if(!allowed())return;const n=seq,t=window.currentTenantId;const valid=()=>n===seq&&allowed()&&t===window.currentTenantId;
+            el("wl-iris-admin").hidden=false;el("iris-save-status").textContent="Cargando configuración…";
+            try{const {data,error}=await window.db.from("wl_iris_settings").select("enabled,proactive,voice_available,greeting,dwell_seconds,max_suggestions").eq("tenant_id",t).maybeSingle();if(!valid())return;if(error)throw error;
+              const v=data||{};el("iris-enabled").checked=v.enabled!==false;el("iris-proactive").checked=v.proactive!==false;el("iris-voice").checked=v.voice_available!==false;el("iris-greeting").value=v.greeting||"";el("iris-dwell").value=v.dwell_seconds??12;el("iris-max").value=v.max_suggestions??3;loadedTenant=t;el("iris-save").disabled=false;el("iris-save-status").textContent="Configuración lista.";
+            }catch{if(valid())el("iris-save-status").textContent="No se pudo cargar la configuración. No se publicarán cambios.";}
+            try{const {data,error}=await window.db.rpc("wl_engagement_report",{p_tenant:t,p_days:7,p_device:"all"});if(!valid())return;if(error||data?.state!=="ready")throw Error("unavailable");renderMetrics(data);}catch{if(valid())el("iris-review").textContent="No se pudieron consultar las métricas. No se generan propuestas sin datos.";}
+          }
+          async function save(e){
+            e.preventDefault();if(!allowed()||loadedTenant!==window.currentTenantId||!e.target.reportValidity())return;
+            const t=loadedTenant,n=seq,button=el("iris-save");button.disabled=true;
+            const payload={tenant_id:t,enabled:el("iris-enabled").checked,proactive:el("iris-proactive").checked,voice_available:el("iris-voice").checked,greeting:el("iris-greeting").value.trim(),dwell_seconds:Number(el("iris-dwell").value),max_suggestions:Number(el("iris-max").value)};
+            el("iris-save-status").textContent="Publicando…";
+            try{const {error}=await window.db.from("wl_iris_settings").upsert(payload,{onConflict:"tenant_id"});if(error)throw error;if(n===seq&&allowed()&&t===window.currentTenantId)el("iris-save-status").textContent="Configuración publicada. Se aplica al volver a cargar la web pública.";}
+            catch{if(n===seq&&t===window.currentTenantId)el("iris-save-status").textContent="No se pudo publicar. Revisá tus permisos.";}
+            finally{if(n===seq&&allowed()&&t===window.currentTenantId)button.disabled=false;}
+          }
+          el("wl-iris-settings-form").addEventListener("submit",save);
+          return {load,reset,proposals};
+        })();
+
         async function cargarContenidoForm() {
+            wlIrisAdmin.load();
             try {
                 const { data } = await window.db.from('renmcycf_contenido')
                     .select('clave, valor')
