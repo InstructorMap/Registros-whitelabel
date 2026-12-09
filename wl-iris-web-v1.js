@@ -2,6 +2,9 @@
 (()=>{
 "use strict";
 const allowed=new Set(["remaep.com","www.remaep.com"]);
+const assetBase=new URL(".",document.currentScript?.src||location.href);
+const visualStates=new Set(["bienvenida","reposo","escuchando","pensando","respondiendo","orientando","credencial","documentacion","invitando","celebrando","preocupacion","despedida"]);
+const asset=(state)=>new URL("iris-"+state+".webp",assetBase).href;
 const categories={a1:"Profesionales y técnicos",a2:"Diplomaturas y capacitaciones",a3:"Estudiantes",a4:"Formadores e instructores"};
 const answers={
  home:{text:"¡Hola! Soy IRIS, el asistente de orientación de REMAEP. ¿En qué podemos ayudarte?",choices:[["individual","Quiero matricularme"],["instructor","Soy instructor independiente"],["institution","Tengo un instituto"],["fees","Consultar aranceles vigentes"],["verify","Quiero verificar un certificado"],["human","Hablar con el equipo"]]},
@@ -20,7 +23,17 @@ function element(tag,cls,txt){const x=document.createElement(tag);if(cls)x.class
 function init(){
  if(mounted||!eligible())return;mounted=true;
  const style=element("style");style.textContent=`
- #wl-iris-launch{position:fixed;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:1100;display:flex;align-items:center;gap:9px;min-height:48px;border:1px solid #caa34f;background:linear-gradient(145deg,#12264c,#06142d);color:#fff;border-radius:28px;padding:8px 15px;font:700 14px system-ui;box-shadow:0 8px 24px #0004;cursor:pointer}
+ #wl-iris-launch{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1100;display:flex;align-items:center;gap:9px;min-height:54px;max-width:calc(100vw - 24px);border:1px solid #caa34f;background:linear-gradient(145deg,#12264c,#06142d);color:#fff;border-radius:30px;padding:4px 13px 4px 4px;font:700 14px system-ui;box-shadow:0 8px 24px #0004;cursor:pointer}
+ html.wl-iris-contact-active #floatingMenu{display:none!important}
+ #wl-iris-launch .iris-avatar{width:48px;height:48px;border-radius:50%;object-fit:cover;object-position:center 18%;background:#192c50;border:1px solid #caa34f}
+ #wl-iris-launch .iris-launch-label{display:grid;text-align:left;line-height:1.15}
+ #wl-iris-launch .iris-launch-label small{color:#f2c86d;font-size:10px;font-weight:600}
+ #wl-iris-dialog .iris-visual{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:12px;padding:10px 12px;background:linear-gradient(130deg,#0a1a39,#213a62);color:white;border-radius:14px;overflow:hidden}
+ #wl-iris-dialog .iris-character{width:112px;height:112px;object-fit:contain;object-position:bottom}
+ #wl-iris-dialog .iris-visual strong{color:#f2c86d;display:block;font-size:17px}
+ #wl-iris-dialog .iris-visual small{color:#e2e9f4}
+ #wl-iris-dialog input{box-sizing:border-box;width:100%;min-height:44px;padding:10px;border:1px solid #b9c5d8;border-radius:10px;background:white;color:#15233b;font:inherit}
+ @media(max-width:360px){#wl-iris-dialog .iris-visual{grid-template-columns:84px minmax(0,1fr)}#wl-iris-dialog .iris-character{width:84px;height:84px}}
  #wl-iris-launch[hidden]{display:none!important}
  #wl-iris-launch .iris-mark{width:29px;height:29px;display:grid;place-items:center;border-radius:50%;background:#f2c86d;color:#14213d;font-size:16px}
  #wl-iris-dialog{width:min(420px,calc(100vw - 24px));max-height:min(78vh,640px);max-height:min(78dvh,640px);margin:auto;border:1px solid #caa34f;border-radius:18px;padding:0;background:#f7f9fd;color:#15233b;box-shadow:0 18px 60px #0006;font:15px/1.45 system-ui;overflow:auto}
@@ -41,7 +54,7 @@ function init(){
  @media(prefers-reduced-motion:reduce){#wl-iris-dialog *{scroll-behavior:auto!important}}
  `;document.head.append(style);
  const launch=element("button",null);launch.id="wl-iris-launch";launch.type="button";launch.setAttribute("aria-haspopup","dialog");launch.setAttribute("aria-controls","wl-iris-dialog");
- launch.append(element("span","iris-mark","✦"),element("span",null,"Consultá a IRIS"));
+ const avatar=element("img","iris-avatar");avatar.alt="";avatar.src=asset("avatar");avatar.onerror=()=>{avatar.hidden=true;};const launchLabel=element("span","iris-launch-label");launchLabel.append(element("span",null,"Consultá a IRIS"),element("small",null,"Asistente virtual"));launch.append(avatar,launchLabel);
  const dialog=element("dialog");dialog.id="wl-iris-dialog";dialog.setAttribute("aria-labelledby","wl-iris-title");
  if(typeof dialog.showModal!=="function")return;
  const head=element("header","iris-head"),brand=element("div"),title=element("strong",null,"IRIS · REMAEP");title.id="wl-iris-title";
@@ -52,7 +65,14 @@ function init(){
  const body=element("div","iris-body"),reply=element("p","iris-reply"),options=element("div","iris-options");
  reply.setAttribute("role","status");reply.setAttribute("aria-live","polite");options.setAttribute("aria-label","Opciones de consulta");
  const question=element("form"),field=element("input"),ask=element("button","iris-choice","Consultar");field.type="text";field.maxLength=160;field.placeholder="Ej.: cuánto cuesta matricularme";field.setAttribute("aria-label","Consulta de orientación");ask.type="submit";question.append(field,ask);question.style.display="grid";question.style.gap="8px";
- body.append(reply,question,options,element("p","iris-note","Asistente guiado, no una persona. No guarda esta conversación ni solicita datos personales. Las solicitudes se registran únicamente en los formularios oficiales con tu autorización."));
+ const visual=element("div","iris-visual"),character=element("img","iris-character"),visualText=element("div"),visualStatus=element("small",null,"Disponible para orientarte");
+ character.alt="";character.decoding="async";visualText.append(element("strong",null,"Soy IRIS"),visualStatus);visual.append(character,visualText);
+ const motion=window.matchMedia("(prefers-reduced-motion: reduce)");let visualState="reposo",visualTimer=0;
+ const labels={bienvenida:"¡Bienvenido al registro!",reposo:"Disponible para orientarte",escuchando:"Te leo",pensando:"Procesando tu consulta",respondiendo:"Te cuento",orientando:"Te muestro cómo continuar",credencial:"Credenciales verificables",documentacion:"Orientación documental",invitando:"Conocé nuestras opciones",celebrando:"Trámite confirmado",preocupacion:"Estoy para ayudarte",despedida:"Hasta pronto"};
+ function setVisual(state,settle=0){if(!visualStates.has(state))state="reposo";clearTimeout(visualTimer);visualState=state;visualStatus.textContent=labels[state];const url=asset(motion.matches?"avatar":state);if(character.src!==url)character.src=url;if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
+ character.onerror=()=>{if(character.src!==asset("avatar"))character.src=asset("avatar");else character.hidden=true;};motion.addEventListener?.("change",()=>setVisual(visualState));
+ field.addEventListener("input",()=>setVisual(field.value.trim()?"escuchando":"reposo"));
+ body.append(visual,reply,question,options,element("p","iris-note","Asistente guiado, no una persona. No guarda esta conversación ni solicita datos personales. Las solicitudes se registran únicamente en los formularios oficiales con tu autorización."));
  dialog.append(head,body);document.body.append(launch,dialog);
  let currentCategory="",context="general";
  function closeDialog(){if(dialog.open)dialog.close();}
@@ -78,6 +98,8 @@ function init(){
   if(key==="instructor"||key==="institution")context="institucional";
   if(key==="individual"){context="individual";currentCategory="";}
   reply.textContent=item.text;options.replaceChildren();
+  const state=key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"?"credencial":categories[key]||key==="individual"?"documentacion":key==="fees"?"orientando":"respondiendo";
+  setVisual(state,4200);
   for(const [id,label] of item.choices){
    let b;
    if(id==="orientation"||id.startsWith("orientation-")||id==="whatsapp"){
@@ -88,11 +110,13 @@ function init(){
    }else{b=element("button","iris-choice",label);b.type="button";b.addEventListener("click",()=>action(id));}
    options.append(b);
   }
+  if(key==="human"){for(const [id,label] of [["float-mail","Enviar correo electrónico"],["float-fb","Visitar Facebook"],["float-ig","Visitar Instagram"]]){const source=document.getElementById(id);if(!source||!source.getAttribute("href")||source.getAttribute("href")==="#")continue;try{const u=new URL(source.href,location.href);if(!["https:","mailto:"].includes(u.protocol))continue;const link=element("a","iris-choice",label);link.href=u.href;if(u.protocol==="https:"){link.target="_blank";link.rel="noopener noreferrer";}options.append(link);}catch{}}}
   if(key!=="home"){const back=element("button","iris-choice","Volver al inicio");back.type="button";back.addEventListener("click",()=>render("home"));options.append(back);}
  }
- function visibility(){const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);if(launch.hidden)closeDialog();}
+ function visibility(){const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();}
  launch.addEventListener("click",()=>{if(!eligible()||special())return;render("home");dialog.showModal();close.focus();});
- close.addEventListener("click",closeDialog);dialog.addEventListener("close",()=>{if(!launch.hidden)launch.focus({preventScroll:true});});
+ close.addEventListener("click",closeDialog);dialog.addEventListener("close",()=>{clearTimeout(visualTimer);setVisual("reposo");if(!launch.hidden)launch.focus({preventScroll:true});});
+ const legacyButton=document.querySelector("#floatingMenu .main-float");legacyButton?.addEventListener("click",e=>{if(!launch.hidden){e.preventDefault();e.stopImmediatePropagation();launch.click();}},true);
  window.addEventListener("wl:service-change",visibility);window.addEventListener("popstate",visibility);window.addEventListener("hashchange",visibility);
  visibility();
 }
