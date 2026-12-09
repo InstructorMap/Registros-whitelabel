@@ -13,6 +13,7 @@ const answers={
  institution:{text:"REMAEP ofrece opciones de certificación verificable, gestión de egresados e identidad institucional. Si ya utilizás QR o una plataforma, podemos evaluar servicios complementarios. Las condiciones se revisan según tu actividad.",choices:[["institution-form","Solicitar información institucional"],["institution-program","Ver el programa"],["human","Hablar sobre mi proyecto"]]},
  fees:{text:"Los aranceles se consultan en la sección oficial, donde se muestran los valores vigentes. No se cotizan importes estimados en este chat.",choices:[["fees-route","Ver aranceles oficiales"],["individual","Elegir categoría"]]},
  verify:{text:"Podés usar el validador público del registro. IRIS no comprueba matrículas ni documentos dentro de esta conversación.",choices:[["verify-route","Abrir verificador"],["home","Otra consulta"]]},
+ unrecognized:{text:"No encontré una respuesta precisa para tu consulta. Puedo orientarte con las opciones del registro o ayudarte a contactar al equipo.",choices:[["home","Ver opciones"],["human","Hablar con el equipo"]]},
  human:{text:"Podés iniciar voluntariamente una conversación con el equipo de REMAEP en WhatsApp. El enlace prepara un mensaje genérico; vos decidís si enviarlo. También podés utilizar los formularios oficiales.",choices:[["whatsapp","Abrir WhatsApp"],["orientation","Orientación individual"],["institution-form","Consulta institucional"]]}
 };
 for(const [key,label] of Object.entries(categories))answers[key]={text:"La categoría "+key.toUpperCase()+" corresponde a "+label.toLowerCase()+". Podés iniciar el trámite oficial o solicitar orientación si tenés dudas. La categoría definitiva depende de la documentación.",choices:[["enroll","Iniciar trámite"],["fees","Consultar aranceles"],["orientation-"+key,"Solicitar orientación"],["home","Otra consulta"]]};
@@ -50,6 +51,10 @@ function init(){
  #wl-iris-dialog .iris-choice:hover{border-color:#b58a39;background:#fff8e6}
  #wl-iris-dialog .iris-choice:focus-visible,#wl-iris-dialog .iris-close:focus-visible,#wl-iris-launch:focus-visible{outline:3px solid #e0ab38;outline-offset:2px}
  #wl-iris-dialog .iris-note{font-size:11px;color:#53637b;margin:0}
+ .iris-event-feedback{position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:1101;display:flex;align-items:center;gap:10px;width:min(350px,calc(100vw - 24px));box-sizing:border-box;border:1px solid #caa34f;border-radius:16px;padding:10px;background:#0a1a39;color:white;box-shadow:0 8px 24px #0004;font:14px/1.35 system-ui}
+ .iris-event-feedback img{width:72px;height:72px;object-fit:contain;flex:none}
+ .iris-event-feedback strong{color:#f2c86d}.iris-event-feedback p{margin:4px 0 0}
+ .iris-event-feedback button{align-self:flex-start;flex:none;background:transparent;color:white;border:1px solid #8492ae;border-radius:8px;width:44px;height:44px;font-size:22px;cursor:pointer}
  @media(min-width:800px){#wl-iris-launch{bottom:24px;right:24px}}
  @media(prefers-reduced-motion:reduce){#wl-iris-dialog *{scroll-behavior:auto!important}}
  `;document.head.append(style);
@@ -68,14 +73,15 @@ function init(){
  const visual=element("div","iris-visual"),character=element("img","iris-character"),visualText=element("div"),visualStatus=element("small",null,"Disponible para orientarte");
  character.alt="";character.decoding="async";visualText.append(element("strong",null,"Soy IRIS"),visualStatus);visual.append(character,visualText);
  const motion=window.matchMedia("(prefers-reduced-motion: reduce)");let visualState="reposo",visualTimer=0;
- const labels={bienvenida:"¡Bienvenido al registro!",reposo:"Disponible para orientarte",escuchando:"Te leo",pensando:"Procesando tu consulta",respondiendo:"Te cuento",orientando:"Te muestro cómo continuar",credencial:"Credenciales verificables",documentacion:"Orientación documental",invitando:"Conocé nuestras opciones",celebrando:"Trámite confirmado",preocupacion:"Estoy para ayudarte",despedida:"Hasta pronto"};
+ const labels={bienvenida:"¡Bienvenido al registro!",reposo:"Disponible para orientarte",escuchando:"Te leo",pensando:"Procesando tu consulta",respondiendo:"Te cuento",orientando:"Te muestro cómo continuar",credencial:"Credenciales verificables",documentacion:"Orientación documental",invitando:"Conocé nuestras opciones",celebrando:"Solicitud recibida",preocupacion:"Estoy para ayudarte",despedida:"Hasta pronto"};
  function setVisual(state,settle=0){if(!visualStates.has(state))state="reposo";clearTimeout(visualTimer);visualState=state;visualStatus.textContent=labels[state];const url=asset(motion.matches?"avatar":state);if(character.src!==url)character.src=url;if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
  character.onerror=()=>{if(character.src!==asset("avatar"))character.src=asset("avatar");else character.hidden=true;};motion.addEventListener?.("change",()=>setVisual(visualState));
  field.addEventListener("input",()=>setVisual(field.value.trim()?"escuchando":"reposo"));
  body.append(visual,reply,question,options,element("p","iris-note","Asistente guiado, no una persona. No guarda esta conversación ni solicita datos personales. Las solicitudes se registran únicamente en los formularios oficiales con tu autorización."));
  dialog.append(head,body);document.body.append(launch,dialog);
- let currentCategory="",context="general";
- function closeDialog(){if(dialog.open)dialog.close();}
+ let currentCategory="",context="general",queryTimer=0,closeTimer=0;
+ function cancelQuery(){clearTimeout(queryTimer);queryTimer=0;ask.disabled=false;field.readOnly=false;}
+ function closeDialog(){cancelQuery();clearTimeout(closeTimer);closeTimer=0;if(dialog.open)dialog.close();}
  function navigate(id,selector){
   closeDialog();window.switchSection(id);
   if(selector)requestAnimationFrame(()=>{const target=document.querySelector(selector);if(target){target.scrollIntoView({block:"start",behavior:"auto"});target.querySelector("input,button,a")?.focus({preventScroll:true});}});
@@ -90,15 +96,34 @@ function init(){
   if(key==="whatsapp"){return;}
   render(key);
  }
- question.addEventListener("submit",e=>{e.preventDefault();const q=field.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();field.value="";if(!q.trim())return;const cat=q.match(/\ba[1-4]\b/);if(/arancel|precio|cuanto|costo|pago/.test(q))render("fees");else if(/verific|validar/.test(q))render("verify");else if(/instituto|convenio|egresados|certificaci/.test(q))render("institution");else if(cat)render(cat[0]);else if(/instructor|formador/.test(q))render("instructor");else if(/estudiante/.test(q))render("a3");else if(/matricul|requisito|inscri/.test(q))render("individual");else render("human");});
+ function classify(q){
+  const cat=q.match(/\ba[1-4]\b/);
+  if(/arancel|precio|cuanto|costo|pago/.test(q))return "fees";
+  if(/verific|validar/.test(q))return "verify";
+  if(/instituto|convenio|egresados|certificaci/.test(q))return "institution";
+  if(cat)return cat[0];
+  if(/instructor|formador/.test(q))return "instructor";
+  if(/estudiante/.test(q))return "a3";
+  if(/matricul|requisito|inscri/.test(q))return "individual";
+  if(/contact|whatsapp|humano|persona|equipo/.test(q))return "human";
+  return "unrecognized";
+ }
+ question.addEventListener("submit",e=>{
+  e.preventDefault();if(queryTimer||closeTimer)return;
+  const q=field.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();if(!q)return;
+  field.value="";ask.disabled=true;field.readOnly=true;setVisual("pensando");reply.textContent="Estoy buscando la orientación adecuada…";options.replaceChildren();
+  // Brief visual transition for the local rules, not a remote AI request.
+  queryTimer=setTimeout(()=>{cancelQuery();if(!dialog.open)return;render(classify(q));},motion.matches?0:350);
+ });
  function render(key){
+  cancelQuery();
   const item=answers[key]||answers.home;
   if(categories[key])currentCategory=key;
   if(key==="home"){currentCategory="";context="general";}
   if(key==="instructor"||key==="institution")context="institucional";
   if(key==="individual"){context="individual";currentCategory="";}
   reply.textContent=item.text;options.replaceChildren();
-  const state=key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"?"credencial":categories[key]||key==="individual"?"documentacion":key==="fees"?"orientando":"respondiendo";
+  const state=key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"?"credencial":categories[key]||key==="individual"?"documentacion":key==="fees"?"orientando":key==="unrecognized"?"preocupacion":"respondiendo";
   setVisual(state,4200);
   for(const [id,label] of item.choices){
    let b;
@@ -115,7 +140,27 @@ function init(){
  }
  function visibility(){const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();}
  launch.addEventListener("click",()=>{if(!eligible()||special())return;render("home");dialog.showModal();close.focus();});
- close.addEventListener("click",closeDialog);dialog.addEventListener("close",()=>{clearTimeout(visualTimer);setVisual("reposo");if(!launch.hidden)launch.focus({preventScroll:true});});
+ close.addEventListener("click",()=>{
+  if(closeTimer)return;cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
+ });
+ dialog.addEventListener("close",()=>{cancelQuery();clearTimeout(closeTimer);closeTimer=0;clearTimeout(visualTimer);setVisual("reposo");if(!launch.hidden)launch.focus({preventScroll:true});});
+ // Transaction feedback is inline, never an obstructive modal or a new write.
+ let feedbackTimer=0;
+ function clearFeedback(){clearTimeout(feedbackTimer);document.getElementById("wl-iris-feedback")?.remove();}
+ function showFeedback(state,message,sectionId){
+  if(!eligible()||special())return;
+  const section=document.getElementById(sectionId);if(!section?.classList.contains("active-section"))return;
+  clearFeedback();
+  const box=element("div","iris-event-feedback");box.id="wl-iris-feedback";box.setAttribute("role","status");
+  const image=element("img");image.alt="";image.src=asset(motion.matches?"avatar":state);image.onerror=()=>{if(image.src!==asset("avatar"))image.src=asset("avatar");else image.hidden=true;};
+  const content=element("div");content.append(element("strong",null,"IRIS · REMAEP"),element("p",null,message));
+  const dismiss=element("button",null,"×");dismiss.type="button";dismiss.setAttribute("aria-label","Cerrar aviso de IRIS");dismiss.addEventListener("click",clearFeedback);
+  box.append(image,content,dismiss);document.body.append(box);feedbackTimer=setTimeout(clearFeedback,12000);
+ }
+ window.addEventListener("wl-enrollment-complete",()=>showFeedback("celebrando","¡Recibimos tu expediente! Queda pendiente la revisión documental.","seccion-inscripcion"));
+ window.addEventListener("wl-enrollment-error",()=>showFeedback("preocupacion","No se pudo completar el envío. Revisá el aviso del formulario e intentá nuevamente.","seccion-inscripcion"));
+ window.addEventListener("wl:institution-lead-accepted",()=>showFeedback("celebrando","¡Recibimos tu consulta institucional! El equipo podrá contactarte.","seccion-convenios-b2b"));
+ window.addEventListener("wl:service-change",clearFeedback);
  const legacyButton=document.querySelector("#floatingMenu .main-float");legacyButton?.addEventListener("click",e=>{if(!launch.hidden){e.preventDefault();e.stopImmediatePropagation();launch.click();}},true);
  window.addEventListener("wl:service-change",visibility);window.addEventListener("popstate",visibility);window.addEventListener("hashchange",visibility);
  visibility();
