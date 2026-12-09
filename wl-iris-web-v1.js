@@ -406,10 +406,11 @@ async function init(){
  const shownTopics=new Set();
  function resetSuggestion(){suggestedTopic=null;launch.removeAttribute("data-suggestion");launchHint.textContent="Asistente virtual";}
  function cancelSuggestion(){clearTimeout(suggestionTimer);suggestionTimer=0;pendingTopic=null;resetSuggestion();}
- function suggestionAllowed(){
-  if(!settings.proactive||settings.max_suggestions===0||suggestionCount>=settings.max_suggestions)return false;
+ function suggestionAllowed(keepVisible=false){
+  const count=suggestionCount-(keepVisible&&suggestedTopic?1:0);
+  if(!settings.proactive||settings.max_suggestions===0||count>=settings.max_suggestions)return false;
   const editing=document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]")||false;
-  return canSuggest({eligible:eligible(),special:special(),hidden:launch.hidden,dialogOpen:dialog.open,documentHidden:document.hidden,editing,guiding:!!guideTarget||!!document.getElementById("wl-iris-feedback")||!!document.getElementById("mobile-menu")?.classList.contains("open")||!!document.querySelector("dialog[open]")||document.documentElement.classList.contains("wl-demo-doc-visible"),disabled:suggestionsDisabled,count:suggestionCount});
+  return canSuggest({eligible:eligible(),special:special(),hidden:launch.hidden,dialogOpen:dialog.open,documentHidden:document.hidden,editing,guiding:!!guideTarget||!!document.getElementById("wl-iris-feedback")||!!document.getElementById("mobile-menu")?.classList.contains("open")||!!document.querySelector("dialog[open]")||document.documentElement.classList.contains("wl-demo-doc-visible"),disabled:suggestionsDisabled,count});
  }
  function visibleTopic(){
   const h=window.innerHeight||document.documentElement.clientHeight;
@@ -429,7 +430,7 @@ async function init(){
  }
  function evaluateSuggestion(){
   suggestionFrame=0;
-  if(!suggestionAllowed()){cancelSuggestion();return;}
+  if(!suggestionAllowed(true)){cancelSuggestion();return;}
   const key=visibleTopic();
   if(suggestedTopic===key&&key)return;
   if(suggestedTopic)resetSuggestion();
