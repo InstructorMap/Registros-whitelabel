@@ -15,7 +15,7 @@ const answers={
  instructor:{text:"Podemos orientarte sobre las categorías oficiales y el programa de certificaciones para tus capacitaciones. No necesitás tener un instituto grande ni dejar de utilizar tu sistema actual.",choices:[["individual","Consultar categorías de matriculación"],["institution","Digitalizar o complementar mis certificaciones"],["human","Conversar con el equipo"]]},
  institution:{text:"REMAEP ofrece opciones de certificación verificable, gestión de egresados e identidad institucional. Si ya utilizás QR o una plataforma, podemos evaluar servicios complementarios. Las condiciones se revisan según tu actividad.",choices:[["institution-form","Solicitar información institucional"],["institution-program","Ver el programa"],["human","Hablar sobre mi proyecto"]]},
  benefits:{text:"La matriculación privada permite acreditar tu formación mediante una credencial verificable, acceder al legajo digital y consultar los recursos del registro. La incorporación al directorio depende de las condiciones aplicables y tu elección. No sustituye una matrícula habilitante oficial.",choices:[["individual","Elegir mi categoría"],["fees","Consultar aranceles"],["enroll","Iniciar matriculación"]]},
- tracking:{text:"Desde Seguir mi trámite podés acceder a la orientación oficial de seguimiento. IRIS no consulta ni muestra expedientes personales en el chat.",choices:[["tracking-route","Ir a seguimiento"],["human","Solicitar ayuda al registro"]]},
+ tracking:{text:"Por el momento, el seguimiento requiere el canal privado del registro. Estamos preparando una consulta simplificada por DNI. IRIS no solicita DNI ni muestra expedientes personales en este chat.",choices:[["tracking-route","Ir a seguimiento"],["human","Solicitar ayuda al registro"]]},
  fees:{text:"Los aranceles se consultan en la sección oficial, donde se muestran los valores vigentes. No se cotizan importes estimados en este chat.",choices:[["fees-route","Ver aranceles oficiales"],["individual","Elegir categoría"]]},
  verify:{text:"Podés usar el validador público del registro. IRIS no comprueba matrículas ni documentos dentro de esta conversación.",choices:[["verify-route","Abrir verificador"],["home","Otra consulta"]]},
  unrecognized:{text:"No encontré una respuesta precisa para tu consulta. Puedo orientarte con las opciones del registro o ayudarte a contactar al equipo.",choices:[["home","Ver opciones"],["human","Hablar con el equipo"]]},
@@ -154,6 +154,7 @@ function init(){
   cancelQuery();
   const item=answers[key]||answers.home;
   if(categories[key])currentCategory=key;
+  if(key==="profile")currentCategory="";
   if(key==="home"){currentCategory="";context="general";}
   if(key==="instructor"||key==="institution")context="institucional";
   if(key==="individual"){context="individual";currentCategory="";}
@@ -180,7 +181,7 @@ function init(){
  close.addEventListener("click",()=>{
   if(closeTimer)return;cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
  });
- dialog.addEventListener("close",()=>{cancelQuery();clearTimeout(closeTimer);closeTimer=0;clearTimeout(visualTimer);character.removeAttribute("src");visualState="reposo";visualStatus.textContent=labels.reposo;if(!launch.hidden)launch.focus({preventScroll:true});});
+ dialog.addEventListener("close",()=>{cancelQuery();clearTimeout(closeTimer);closeTimer=0;clearTimeout(visualTimer);character.removeAttribute("src");visualState="reposo";visualStatus.textContent=labels.reposo;field.value="";if(!launch.hidden)launch.focus({preventScroll:true});});
  // Transaction feedback is inline, never an obstructive modal or a new write.
  let feedbackTimer=0;
  function clearFeedback(){clearTimeout(feedbackTimer);document.getElementById("wl-iris-feedback")?.remove();}
