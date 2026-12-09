@@ -1,0 +1,23 @@
+schema: paperclip/v1
+agents:
+  regulus:
+    adapter:
+      type: codex_local
+  atlas:
+    adapter:
+      type: codex_local
+  orion:
+    adapter:
+      type: codex_local
+  hermes:
+    adapter:
+      type: codex_local
+  iris:
+    adapter:
+      type: codex_local
+  midas:
+    adapter:
+      type: codex_local
+  argos:
+    adapter:
+      type: codex_local
