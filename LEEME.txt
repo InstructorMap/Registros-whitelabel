@@ -1,0 +1,7 @@
+IRIS — REMAEP | Paquete base
+
+Incluye dos animaciones reales (bienvenida y reposo), en WebP y GIF con transparencia; retrato original PNG y versión WebP; avatar estático derivado del primer fotograma de reposo, y manifest.json.
+
+Recomendación: usar WebP animado en la web, GIF como alternativa y avatar estático si el usuario prefiere movimiento reducido. Reproducir bienvenida al abrir el asistente y reposo mientras espera. El retrato original tiene un uniforme y peinado algo diferentes de las animaciones; para coherencia visual del widget usar iris-avatar.webp.
+
+Pendientes: escuchando, pensando, respondiendo, orientando, presentando credencial, revisando documentación, invitando, celebrando, preocupación y despedida. No incluye integración de código ni despliegue.
