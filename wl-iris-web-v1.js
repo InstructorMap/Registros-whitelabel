@@ -175,6 +175,20 @@ const guidanceTargets={
  "seccion-convenios-b2b":{target:"#seccion-convenios-b2b",text:"Acá podés conocer el programa para instituciones."},
  "wl-institute-interest":{target:"#wl-institute-interest",text:"Este es el formulario de orientación institucional. Completalo únicamente si querés solicitar información."}
 };
+const proactiveTopics={
+ individual:{label:"¿Qué categoría te corresponde?",target:"#seccion-categorias"},
+ fees:{label:"¿Dudas sobre los aranceles?",target:"#seccion-aranceles"},
+ institution:{label:"¿Tenés un instituto?",target:"#seccion-convenios-b2b"},
+ benefits:{label:"¿Qué incluye tu matrícula?",target:".benefit-premium"},
+ verify:{label:"¿Cómo verificar una credencial?",target:"#seccion-verificacion"}
+};
+function canSuggest(state){
+ return state.eligible&&!state.special&&!state.hidden&&!state.dialogOpen&&!state.documentHidden&&!state.editing&&!state.guiding&&!state.disabled&&state.count<3;
+}
+function pickSuggestion(candidates,viewportHeight){
+ if(!(viewportHeight>0))return null;
+ return candidates.filter(x=>Object.prototype.hasOwnProperty.call(proactiveTopics,x.key)&&x.active&&x.height>=Math.min(160,viewportHeight*.28)).sort((a,b)=>b.height-a.height)[0]?.key||null;
+}
 let mounted=false;
 function eligible(){return allowed.has(location.hostname)&&window.tenantSlugActivo==="remaep"&&!!window.tenantConfigGlobal&&typeof window.switchSection==="function";}
 function special(){const p=new URLSearchParams(location.search);return ["inscripcion","preautorizadas","promo_hash","mat"].some(k=>p.has(k))||!!location.hash;}
@@ -222,6 +236,14 @@ function init(){
  #wl-iris-guide strong{color:#f2c86d}#wl-iris-guide p{margin:4px 0}
  #wl-iris-guide button{min-height:44px;min-width:44px;background:transparent;color:#fff;border:1px solid #8492ae;border-radius:8px;cursor:pointer;font-size:18px}
  #wl-iris-dialog .iris-voice-tools [hidden]{display:none!important}
+ #wl-iris-launch .iris-launch-label{max-width:210px;overflow-wrap:anywhere}
+ #wl-iris-launch[data-suggestion] .iris-launch-label small{color:#fff0c5;font-size:11px;line-height:1.25}
+ #wl-iris-dialog .iris-preferences{font-size:12px;background:transparent;border:0;text-decoration:underline;color:#435675;min-height:36px;cursor:pointer;text-align:left}
+ #wl-iris-inline-help{border:1px solid #caa34f;border-radius:12px;background:#f8fafc;color:#182943;padding:10px 14px;margin:0 0 14px;font:14px/1.45 system-ui}
+ #wl-iris-inline-help summary{min-height:36px;cursor:pointer;font-weight:700;display:flex;align-items:center;gap:8px}
+ #wl-iris-inline-help summary img{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#122542}
+ #wl-iris-inline-help p{margin:8px 0}#wl-iris-inline-help ul{margin:8px 0;padding-left:20px;list-style:disc}
+ #wl-iris-inline-help[hidden]{display:none!important}
  .iris-event-feedback{position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:1101;display:flex;align-items:center;gap:10px;width:min(350px,calc(100vw - 24px));box-sizing:border-box;border:1px solid #caa34f;border-radius:16px;padding:10px;background:#0a1a39;color:white;box-shadow:0 8px 24px #0004;font:14px/1.35 system-ui}
  .iris-event-feedback img{width:72px;height:72px;object-fit:contain;flex:none}
  .iris-event-feedback strong{color:#f2c86d}.iris-event-feedback p{margin:4px 0 0}
@@ -230,7 +252,7 @@ function init(){
  @media(prefers-reduced-motion:reduce){#wl-iris-dialog *{scroll-behavior:auto!important}}
  `;document.head.append(style);
  const launch=element("button",null);launch.id="wl-iris-launch";launch.type="button";launch.setAttribute("aria-haspopup","dialog");launch.setAttribute("aria-controls","wl-iris-dialog");
- const avatar=element("img","iris-avatar");avatar.alt="";avatar.src=asset("avatar");avatar.onerror=()=>{avatar.hidden=true;};const launchLabel=element("span","iris-launch-label");launchLabel.append(element("span",null,"Consultá a IRIS"),element("small",null,"Asistente virtual"));launch.append(avatar,launchLabel);
+ const avatar=element("img","iris-avatar");avatar.alt="";avatar.src=asset("avatar");avatar.onerror=()=>{avatar.hidden=true;};const launchLabel=element("span","iris-launch-label"),launchHint=element("small",null,"Asistente virtual");launchLabel.append(element("span",null,"Consultá a IRIS"),launchHint);launch.append(avatar,launchLabel);
  const dialog=element("dialog");dialog.id="wl-iris-dialog";dialog.setAttribute("aria-labelledby","wl-iris-title");
  if(typeof dialog.showModal!=="function")return;
  const head=element("header","iris-head"),brand=element("div"),title=element("strong",null,"IRIS · REMAEP");title.id="wl-iris-title";
@@ -251,7 +273,8 @@ function init(){
  const voiceTools=element("div","iris-voice-tools"),mic=element("button","iris-choice","🎙 Hablar"),voice=element("button","iris-choice","🔈 Activar voz"),repeat=element("button","iris-choice","Escuchar respuesta"),voiceStatus=element("p","iris-note");
  for(const b of [mic,voice,repeat])b.type="button";
  mic.setAttribute("aria-pressed","false");voice.setAttribute("aria-pressed","false");voiceStatus.setAttribute("role","status");voiceTools.append(mic,voice,repeat);
- body.append(visual,contextHint,reply,voiceTools,voiceStatus,question,options,element("p","iris-note","Asistente automatizado. Recuerda únicamente el tema y la categoría consultada mientras esta página esté abierta. No conserva mensajes ni solicita datos personales. Podés reiniciar la orientación en cualquier momento."));
+ const suggestionPreference=element("button","iris-preferences","Desactivar sugerencias de IRIS");suggestionPreference.type="button";suggestionPreference.setAttribute("aria-pressed","false");
+ body.append(visual,contextHint,reply,voiceTools,voiceStatus,question,options,suggestionPreference,element("p","iris-note","Asistente automatizado. Recuerda únicamente el tema y la categoría consultada mientras esta página esté abierta. No conserva mensajes ni solicita datos personales. Podés reiniciar la orientación en cualquier momento."));
  dialog.append(head,body);document.body.append(launch,dialog);
  let currentCategory="",context="general",queryTimer=0,closeTimer=0,session=freshSession();
  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -363,12 +386,82 @@ function init(){
   if(key==="human"){for(const [id,label] of [["float-mail","Enviar correo electrónico"],["float-fb","Visitar Facebook"],["float-ig","Visitar Instagram"]]){const href=contactHref(id);if(!href)continue;try{const u=new URL(href,location.href);if(!["https:","mailto:"].includes(u.protocol))continue;const link=element("a","iris-choice",label);link.href=u.href;if(u.protocol==="https:"){link.target="_blank";link.rel="noopener noreferrer";}options.append(link);}catch{}}}
   if(key!=="home"){const back=element("button","iris-choice","Nueva consulta · borrar contexto");back.type="button";back.addEventListener("click",()=>render("home"));options.append(back);}
  }
- function visibility(){const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();}
- launch.addEventListener("click",()=>{if(!eligible()||special())return;render(session.topic==="home"?"home":"resume");dialog.showModal();close.focus();if(voiceEnabled)speakResponse(reply.textContent,visualState);});
+ // Proactive guidance is local, bounded and never opens the assistant or speaks automatically.
+ let suggestedTopic=null,pendingTopic=null,suggestionTimer=0,suggestionFrame=0,suggestionCount=0,suggestionsDisabled=false;
+ const shownTopics=new Set();
+ function resetSuggestion(){suggestedTopic=null;launch.removeAttribute("data-suggestion");launchHint.textContent="Asistente virtual";}
+ function cancelSuggestion(){clearTimeout(suggestionTimer);suggestionTimer=0;pendingTopic=null;resetSuggestion();}
+ function suggestionAllowed(){
+  const editing=document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]")||false;
+  return canSuggest({eligible:eligible(),special:special(),hidden:launch.hidden,dialogOpen:dialog.open,documentHidden:document.hidden,editing,guiding:!!guideTarget||!!document.getElementById("wl-iris-feedback")||!!document.getElementById("mobile-menu")?.classList.contains("open")||!!document.querySelector("dialog[open]")||document.documentElement.classList.contains("wl-demo-doc-visible"),disabled:suggestionsDisabled,count:suggestionCount});
+ }
+ function visibleTopic(){
+  const h=window.innerHeight||document.documentElement.clientHeight;
+  const candidates=[];
+  for(const [key,item] of Object.entries(proactiveTopics)){
+   let height=0,active=false;
+   for(const node of document.querySelectorAll(item.target)){
+    if(!node.closest(".page-section.active-section"))continue;
+    const rect=node.getBoundingClientRect();
+    if(rect.width<=0||rect.height<=0)continue;
+    const overlap=Math.max(0,Math.min(h,rect.bottom)-Math.max(0,rect.top));
+    height=Math.max(height,overlap);active=true;
+   }
+   if(active)candidates.push({key,height,active});
+  }
+  return pickSuggestion(candidates,h);
+ }
+ function evaluateSuggestion(){
+  suggestionFrame=0;
+  if(!suggestionAllowed()&&!(suggestedTopic&&suggestionCount===3&&canSuggest({eligible:eligible(),special:special(),hidden:launch.hidden,dialogOpen:dialog.open,documentHidden:document.hidden,editing:!!document.activeElement?.matches?.("input,textarea,select,[contenteditable=true]"),guiding:!!guideTarget||!!document.getElementById("wl-iris-feedback")||!!document.getElementById("mobile-menu")?.classList.contains("open")||!!document.querySelector("dialog[open]")||document.documentElement.classList.contains("wl-demo-doc-visible"),disabled:suggestionsDisabled,count:2}))){cancelSuggestion();return;}
+  const key=visibleTopic();
+  if(suggestedTopic===key&&key)return;
+  if(suggestedTopic)resetSuggestion();
+  if(pendingTopic===key&&key)return;
+  clearTimeout(suggestionTimer);suggestionTimer=0;pendingTopic=null;
+  if(!key||shownTopics.has(key))return;
+  pendingTopic=key;
+  suggestionTimer=setTimeout(()=>{
+   suggestionTimer=0;pendingTopic=null;
+   if(!suggestionAllowed()||visibleTopic()!==key||shownTopics.has(key))return;
+   shownTopics.add(key);suggestionCount++;suggestedTopic=key;
+   launch.dataset.suggestion=key;launchHint.textContent=proactiveTopics[key].label;
+  },12000);
+ }
+ function scheduleSuggestion(){if(!suggestionFrame)suggestionFrame=requestAnimationFrame(evaluateSuggestion);}
+ suggestionPreference.addEventListener("click",()=>{
+  suggestionsDisabled=!suggestionsDisabled;suggestionPreference.setAttribute("aria-pressed",String(suggestionsDisabled));
+  suggestionPreference.textContent=suggestionsDisabled?"Activar sugerencias de IRIS":"Desactivar sugerencias de IRIS";
+  cancelSuggestion();
+ });
+ function mountFormHelp(){
+  const form=document.getElementById("form-inscripcion");if(!form||document.getElementById("wl-iris-inline-help"))return;
+  const help=element("details");help.id="wl-iris-inline-help";
+  const summary=element("summary"),image=element("img");image.alt="";image.src=asset("avatar");image.onerror=()=>{image.hidden=true;};
+  summary.append(image,element("span",null,"¿Necesitás ayuda con la inscripción? IRIS"));
+  const desc=element("div");
+  help.addEventListener("toggle",()=>{
+   if(!help.open)return;desc.replaceChildren();
+   desc.append(element("p",null,"Revisá las categorías oficiales antes de elegir. La categoría definitiva se determina mediante evaluación documental."));
+   const files=publishedRequirements();
+   if(files.length){desc.append(element("p",null,"Archivos que solicita el formulario:"));const ul=element("ul");for(const file of files)ul.append(element("li",null,file));desc.append(ul);}
+   desc.append(element("p",null,"Completá los pasos del formulario y revisá la información antes de enviarla. No necesitás compartir documentación con IRIS."));
+  });
+  help.append(summary,desc);help.hidden=special();form.before(help);
+ }
+ mountFormHelp();
+ window.addEventListener("scroll",scheduleSuggestion,{passive:true});
+ window.addEventListener("resize",scheduleSuggestion,{passive:true});
+ document.addEventListener("focusin",scheduleSuggestion);
+ document.addEventListener("focusout",scheduleSuggestion);
+ document.addEventListener("visibilitychange",scheduleSuggestion);
+ window.addEventListener("pagehide",()=>{cancelAnimationFrame(suggestionFrame);cancelSuggestion();});
+ function visibility(){const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();const help=document.getElementById("wl-iris-inline-help");if(help){help.hidden=special()||!eligible();if(help.hidden)help.open=false;}scheduleSuggestion();}
+ launch.addEventListener("click",()=>{if(!eligible()||special()||launch.hidden)return;const topic=suggestedTopic;cancelSuggestion();render(topic|| (session.topic==="home"?"home":"resume"));dialog.showModal();close.focus();if(voiceEnabled)speakResponse(reply.textContent,visualState);});
  close.addEventListener("click",()=>{
   if(closeTimer)return;stopListening();stopSpeech();cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
  });
- dialog.addEventListener("close",()=>{stopListening();stopSpeech();cancelQuery();clearTimeout(closeTimer);closeTimer=0;clearTimeout(visualTimer);character.removeAttribute("src");visualState="reposo";visualStatus.textContent=labels.reposo;field.value="";if(!launch.hidden)launch.focus({preventScroll:true});});
+ dialog.addEventListener("close",()=>{stopListening();stopSpeech();cancelQuery();clearTimeout(closeTimer);closeTimer=0;clearTimeout(visualTimer);character.removeAttribute("src");visualState="reposo";visualStatus.textContent=labels.reposo;field.value="";if(!launch.hidden)launch.focus({preventScroll:true});scheduleSuggestion();});
  // Transaction feedback is inline, never an obstructive modal or a new write.
  let feedbackTimer=0;
  function clearFeedback(){clearTimeout(feedbackTimer);document.getElementById("wl-iris-feedback")?.remove();}
