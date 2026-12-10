@@ -263,6 +263,9 @@ async function init(){
  #wl-iris-dialog input{box-sizing:border-box;width:100%;min-height:44px;padding:10px;border:1px solid #b9c5d8;border-radius:10px;background:white;color:#15233b;font:inherit;font-size:16px}
  #wl-iris-dialog .iris-choice:disabled{opacity:.65;cursor:wait}
  #wl-iris-dialog .iris-character{aspect-ratio:1}
+ @keyframes iris-visual-arrival{from{opacity:.70}to{opacity:1}}
+ #wl-iris-dialog .iris-character.iris-arrival{animation:iris-visual-arrival 180ms ease-out both}
+ @media(prefers-reduced-motion:reduce){#wl-iris-dialog .iris-character.iris-arrival{animation:none}}
  @media(max-width:600px){#wl-iris-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain}#wl-iris-dialog .iris-body{padding:12px;gap:9px}#wl-iris-dialog .iris-head{padding:10px 12px}#wl-iris-launch{max-width:calc(100vw - 24px)}}
  @media(max-height:460px){#wl-iris-dialog .iris-visual{grid-template-columns:64px minmax(0,1fr)}#wl-iris-dialog .iris-character{width:64px;height:64px}}
  @media(max-width:360px){#wl-iris-dialog .iris-visual{grid-template-columns:84px minmax(0,1fr)}#wl-iris-dialog .iris-character{width:84px;height:84px}}
@@ -322,9 +325,11 @@ async function init(){
  character.alt="";character.decoding="async";visualText.append(element("strong",null,"Soy IRIS"),visualStatus);visual.append(character,visualText);
  const motion=window.matchMedia("(prefers-reduced-motion: reduce)");let visualState="reposo",visualTimer=0;
  const labels={bienvenida:"¡Bienvenido al registro!",reposo:"Disponible para orientarte",escuchando:"Te leo",pensando:"Procesando tu consulta",respondiendo:"Te cuento",orientando:"Te muestro cómo continuar",credencial:"Credenciales verificables",documentacion:"Orientación documental",invitando:"Conocé nuestras opciones",celebrando:"Solicitud recibida",preocupacion:"Estoy para ayudarte",despedida:"Hasta pronto",confirmacion:"De acuerdo",advertencia:"Revisá la información",agradecimiento:"Gracias por tu consulta"};
- function setVisual(state,settle=0){state=reactionFor(state,!profile.neutral);clearTimeout(visualTimer);visualState=state;visualStatus.textContent=labels[state];const url=asset(motion.matches||document.hidden?"avatar":state);character.hidden=false;if(character.src!==url)character.src=url;if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
- character.onerror=()=>{if(character.src!==asset("avatar"))character.src=asset("avatar");else character.hidden=true;};motion.addEventListener?.("change",()=>{if(dialog.open)setVisual(visualState);});document.addEventListener("visibilitychange",()=>{if(dialog.open)setVisual(visualState);});
- field.addEventListener("input",()=>setVisual(field.value.trim()?"escuchando":"reposo"));
+ function refreshVisual(){const url=asset(motion.matches||document.hidden?"avatar":visualState);character.hidden=false;if(character.src!==url){character.classList.remove("iris-arrival");character.src=url;}}
+ function setVisual(state,settle=0){state=reactionFor(state,!profile.neutral);clearTimeout(visualTimer);visualTimer=0;visualState=state;visualStatus.textContent=labels[state];refreshVisual();if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
+ character.onload=()=>{if(!motion.matches&&!document.hidden){character.classList.remove("iris-arrival");void character.offsetWidth;character.classList.add("iris-arrival");}};
+ character.onerror=()=>{if(character.src!==asset("avatar")){character.classList.remove("iris-arrival");character.src=asset("avatar");}else character.hidden=true;};motion.addEventListener?.("change",()=>{if(dialog.open)refreshVisual();});document.addEventListener("visibilitychange",()=>{if(dialog.open)refreshVisual();});
+ field.addEventListener("input",()=>{stopSpeech();setVisual(field.value.trim()?"escuchando":"reposo");});
  const voiceTools=element("div","iris-voice-tools"),mic=element("button","iris-choice","🎙 Hablar"),voice=element("button","iris-choice","🔈 Activar voz"),repeat=element("button","iris-choice","Escuchar respuesta"),voiceStatus=element("p","iris-note");
  for(const b of [mic,voice,repeat])b.type="button";
  mic.setAttribute("aria-pressed","false");voice.setAttribute("aria-pressed","false");voiceStatus.setAttribute("role","status");voiceTools.append(mic,voice,repeat);
@@ -353,10 +358,10 @@ async function init(){
   const u=new SpeechSynthesisUtterance(String(text).slice(0,1800));utterance=u;
   const selected=preferredVoice(synthesis.getVoices());if(selected)u.voice=selected;
   u.lang=selected?.lang||"es-AR";u.rate=.95;u.pitch=1.05;
-  u.onstart=()=>{if(token===speechGeneration&&dialog.open)setVisual(state);};
+  u.onstart=()=>{if(token===speechGeneration&&dialog.open&&!document.hidden)setVisual("respondiendo");};
   u.onend=()=>{if(token===speechGeneration){utterance=null;if(dialog.open)setVisual("reposo");}};
   u.onerror=()=>{if(token===speechGeneration){utterance=null;voiceStatus.textContent="No se pudo reproducir la voz. La respuesta sigue disponible por escrito.";if(dialog.open)setVisual("reposo");}};
-  try{synthesis.speak(u);}catch{utterance=null;voiceStatus.textContent="La voz no está disponible en este dispositivo.";}
+  try{synthesis.speak(u);}catch{utterance=null;voiceStatus.textContent="La voz no está disponible en este dispositivo.";if(dialog.open)setVisual(state,4200);}
  }
  voice.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;voice.setAttribute("aria-pressed",String(voiceEnabled));voice.textContent=voiceEnabled?"🔇 Silenciar voz":"🔈 Activar voz";if(voiceEnabled)speakResponse(reply.textContent,visualState,true);else{stopSpeech();setVisual("reposo");}});
  repeat.addEventListener("click",()=>speakResponse(reply.textContent,visualState,true));
@@ -373,7 +378,7 @@ async function init(){
   rec.onend=()=>{if(recognition!==rec)return;recognition=null;listening=false;mic.textContent="🎙 Hablar";mic.setAttribute("aria-pressed","false");if(dialog.open)setVisual(field.value.trim()?"escuchando":"reposo");if(voiceStatus.textContent==="Escuchando…")voiceStatus.textContent="Micrófono detenido.";};
   try{rec.start();}catch{stopListening();setVisual("reposo");voiceStatus.textContent="No se pudo iniciar el reconocimiento. Usá el texto.";}
  });
- document.addEventListener("visibilitychange",()=>{if(document.hidden){stopListening();stopSpeech();}});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){stopListening();stopSpeech();if(dialog.open&&!queryTimer&&!closeTimer)setVisual(field.value.trim()?"escuchando":"reposo");}});
  window.addEventListener("pagehide",()=>{stopListening();stopSpeech();});
  function cancelQuery(){clearTimeout(queryTimer);queryTimer=0;ask.disabled=false;field.readOnly=false;}
  function closeDialog(){stopListening();stopSpeech();cancelQuery();clearTimeout(closeTimer);closeTimer=0;if(dialog.open)dialog.close();}
@@ -426,7 +431,7 @@ async function init(){
   queryTimer=setTimeout(()=>{cancelQuery();if(!dialog.open)return;const key=resolveContext(q,session);signal(key==="unrecognized"?"query-unrecognized":"query-recognized");const explicit=q.match(/\ba[1-4]\b/);if(explicit&&["fees","individual-fees"].includes(key)){session={...session,category:explicit[0],audience:"individual"};}render(key);},motion.matches?0:350);
  });
  function render(key){
-  cancelQuery();
+  cancelQuery();stopListening();stopSpeech();
   session=advanceSession(session,key);
   currentCategory=session.category;context=session.audience;
   const item=contextAnswer(key,session);
@@ -529,7 +534,7 @@ async function init(){
  close.addEventListener("click",()=>{
   if(closeTimer)return;stopListening();stopSpeech();cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
  });
- dialog.addEventListener("close",()=>{stopListening();stopSpeech();cancelQuery();clearTimeout(closeTimer);closeTimer=0;clearTimeout(visualTimer);character.removeAttribute("src");visualState="reposo";visualStatus.textContent=labels.reposo;field.value="";if(!launch.hidden)launch.focus({preventScroll:true});scheduleSuggestion();});
+ dialog.addEventListener("close",()=>{stopListening();stopSpeech();cancelQuery();clearTimeout(closeTimer);closeTimer=0;clearTimeout(visualTimer);visualTimer=0;character.classList.remove("iris-arrival");character.removeAttribute("src");visualState="reposo";visualStatus.textContent=labels.reposo;field.value="";if(!launch.hidden)launch.focus({preventScroll:true});scheduleSuggestion();});
  // Transaction feedback is inline, never an obstructive modal or a new write.
  let feedbackTimer=0;
  function clearFeedback(){clearTimeout(feedbackTimer);document.getElementById("wl-iris-feedback")?.remove();}
