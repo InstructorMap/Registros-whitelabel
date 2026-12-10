@@ -8,6 +8,7 @@ const categories={a1:"A1",a2:"A2",a3:"A3",a4:"A4"};
 const api=new Function("const categories="+JSON.stringify(categories)+";const answers={};"+extract("function classify(q)","Object.assign(answers,{")+";return {freshSession,advanceSession,resolveContext};")();
 const states=["bienvenida","reposo","escuchando","pensando","respondiendo","orientando","credencial","documentacion","invitando","celebrando","preocupacion","despedida","confirmacion","advertencia","agradecimiento"];
 const visual=new Function("const visualStates=new Set("+JSON.stringify(states.slice(0,12))+");const neutralStates="+JSON.stringify(states)+";"+extract("function validNeutralManifest(","async function approvedNeutralPack")+";return {validNeutralManifest,reactionFor};")();
+const packSelector=new Function(extract("function selectVisualPack(","async function approvedNeutralPack")+";return selectVisualPack;")();
 const settings=new Function(extract("function normalizeIrisSettings(","let mounted=")+";return normalizeIrisSettings;")();
 const kb=new Function("const categories="+JSON.stringify(categories)+";"+extract("function publishedFees(","function contactHref(")+";return {publishedFees,knowledgeAnswer};")();
 let count=0;
@@ -24,6 +25,7 @@ const sequences=[
  [["que documentos necesito","requirements"]]
 ];
 for(const sequence of sequences){let state=api.freshSession();for(const [q,want] of sequence){const actual=api.resolveContext(q,state);check(q,actual===want);state=api.advanceSession(state,actual);}}
+for(const remaep of [true,false])for(const approved of [true,false]){const p=packSelector({remaep,slug:remaep?"remaep":"other",tenantId:"test"},approved);check("visual pack availability "+remaep+"/"+approved,p.ready===(remaep||approved));check("visual pack path "+remaep+"/"+approved,p.directory===(approved||!remaep?"assets/iris/white-label/":""));check("visual pack identity "+remaep+"/"+approved,p.remaep===remaep&&p.neutral===approved&&p.tenantId==="test");}
 const manifest={approved:true,style:"photorealistic-institutional",brandNeutral:true,format:"animated-webp",staticFallback:"iris-avatar.webp",states};
 check("valid manifest",visual.validNeutralManifest(manifest));check("pending manifest rejected",!visual.validNeutralManifest({...manifest,approved:false}));check("incomplete pack rejected",!visual.validNeutralManifest({...manifest,states:states.slice(0,14)}));check("wrong style rejected",!visual.validNeutralManifest({...manifest,style:"cartoon"}));check("branded pack rejected",!visual.validNeutralManifest({...manifest,brandNeutral:false}));check("legacy reaction",visual.reactionFor("advertencia",true)==="preocupacion");check("new reaction",visual.reactionFor("advertencia",false)==="advertencia");
 check("voice off",settings({voice_available:false}).voice_available===false);check("no suggestions",settings({max_suggestions:0}).max_suggestions===0);check("invalid delay",settings({dwell_seconds:1}).dwell_seconds===12);
