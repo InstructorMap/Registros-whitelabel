@@ -876,6 +876,19 @@
         let alumnoActual = null;
         let wlPrivateTracking = new URLSearchParams(location.hash.slice(1)).get('seguimiento_preautorizado') || '';
         if(wlPrivateTracking)history.replaceState(null,'',location.pathname+location.search);
+        // Keep the verified capability only in this tab and tenant, for a short session.
+        const WL_LEGAJO_SESSION_MS=30*60*1000;
+        function wlLegajoSessionKey(){return 'wl.legajo.private.v1:'+String(window.currentTenantId||'');}
+        function recordarLegajoPrivado(){
+            if(!window.currentTenantId||!/^[a-f0-9]{64}$/.test(wlPrivateTracking))return;
+            try{sessionStorage.setItem(wlLegajoSessionKey(),JSON.stringify({token:wlPrivateTracking,expires:Date.now()+WL_LEGAJO_SESSION_MS}));}catch{}
+        }
+        function limpiarLegajoPrivado(){try{sessionStorage.removeItem(wlLegajoSessionKey());}catch{}}
+        function recuperarLegajoPrivado(){
+            if(!window.currentTenantId)return '';
+            try{const data=JSON.parse(sessionStorage.getItem(wlLegajoSessionKey())||'null');if(data&&data.expires>Date.now()&&/^[a-f0-9]{64}$/.test(data.token))return data.token;}catch{}
+            limpiarLegajoPrivado();return '';
+        }
         let carnetsDisponibles = [];
         let configGlobal = {};
         let configDiseno = {};
@@ -951,6 +964,7 @@
             await window.initTenant();
             await cargarConfiguracionInicial();
             await cargarDescripcionesCategoriasLegajo();
+            if(!wlPrivateTracking)wlPrivateTracking=recuperarLegajoPrivado();
             if(wlPrivateTracking){await abrirLegajoPrivado();return;}
             const savedDni = null; localStorage.removeItem('session_dni');
             if (savedDni && el('input-dni')) {
@@ -1077,13 +1091,14 @@
                 const {data,error}=await window.db.functions.invoke('wl-preaut-legajo',{body:{tenant:window.currentTenantId,codigo:wlPrivateTracking}});
                 if(error||!Array.isArray(data?.carnets)||!data.carnets.length)throw new Error('No se pudo abrir el legajo. Verificá el enlace de seguimiento y que haya matrículas aprobadas.');
                 carnetsDisponibles=data.carnets;
+                recordarLegajoPrivado();
                 mostrarSelectorCarnets();
-            }catch(e){if(errorDiv){errorDiv.textContent=e.message;safeClass('login-error','remove','hidden');}wlPrivateTracking='';}
+            }catch(e){if(errorDiv){errorDiv.textContent=e.message;safeClass('login-error','remove','hidden');}wlPrivateTracking='';limpiarLegajoPrivado();}
             finally{if(btn)btn.disabled=false;}
         }
         function privateReadOnly(){if((alumnoActual?.wl_preaut_curso_id||alumnoActual?.private_readonly)){alert('Este trámite requiere un acceso autorizado.');return true;}return false;}
         function tieneLegajoPrivado(){return !!(alumnoActual?.wl_preaut_curso_id && !alumnoActual?.dni_access && /^[a-f0-9]{64}$/.test(wlPrivateTracking));}
-        function puedeEditarPerfil(){if(tieneLegajoPrivado())return true;alert('Para proteger tus datos, abrí Mi Legajo desde tu enlace privado de seguimiento. La consulta por DNI permite ver la credencial, pero no autoriza cambios.');return false;}
+        function puedeEditarPerfil(){if(tieneLegajoPrivado())return true;alert('Estás en la consulta pública de credenciales. Abrí tu legajo desde el enlace privado de titularidad una vez; luego podrás cambiar tu foto y guardar tus datos sin introducir códigos durante la sesión.');return false;}
         async function actualizarLegajoPrivado(op,payload){
             const id=String(alumnoActual.id),codigo=wlPrivateTracking;
             const {data,error}=await window.db.functions.invoke('wl-preaut-legajo',{body:{tenant:window.currentTenantId,codigo,op,...payload}});
@@ -1091,7 +1106,7 @@
             if(wlPrivateTracking!==codigo||String(alumnoActual?.id)!==id)throw new Error('La sesión cambió. Volvé a abrir tu legajo.');
             const updated=data.carnets.find(c=>String(c.id)===id);
             if(!updated)throw new Error('No se pudo confirmar el cambio en tu credencial.');
-            carnetsDisponibles=data.carnets;alumnoActual=updated;
+            carnetsDisponibles=data.carnets;alumnoActual=updated;recordarLegajoPrivado();
         }
         async function ingresar() {
             const btn=el('btn-ingresar'),errorDiv=el('login-error'),input=el('input-dni');
@@ -1102,7 +1117,7 @@
             try{
                 const {data,error}=await window.db.rpc('wl_public_credentials',{p_tenant:window.currentTenantId,p_term:dni});
                 if(error||!Array.isArray(data)||!data.length)throw Error('No se encontraron credenciales para ese DNI.');
-                input.value='';localStorage.removeItem('session_dni');
+                input.value='';localStorage.removeItem('session_dni');limpiarLegajoPrivado();wlPrivateTracking='';
                 carnetsDisponibles=data.map(c=>({...c,dni,private_readonly:true,dni_access:true}));
                 if(carnetsDisponibles.length===1)seleccionarCarnet(String(carnetsDisponibles[0].id));else mostrarSelectorCarnets();
             }catch(e){errorDiv.textContent=e.message;safeClass('login-error','remove','hidden');}
@@ -1168,6 +1183,7 @@
         }
 
         function cerrarSesion() {
+            limpiarLegajoPrivado();
             wlPrivateTracking='';
             alumnoActual = null;
             carnetsDisponibles = [];
