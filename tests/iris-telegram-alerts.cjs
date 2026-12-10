@@ -1,0 +1,15 @@
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
+const source=fs.readFileSync(path.join(__dirname,"..","arm","console-v30.js"),"utf8");
+new Function(source);
+const a=source.indexOf("function assistedContactUrl("),b=source.indexOf("function manualPacket(",a);
+const c=source.indexOf("function irisAlertDelta("),d=source.indexOf("let irisAlertState",c);
+assert(a>=0&&b>a&&c>=0&&d>c);
+const url=new Function(source.slice(a,b)+";return assistedContactUrl;")();
+const delta=new Function(source.slice(c,d)+";return irisAlertDelta;")();
+const first=delta([{thread:"t1",message:"m1"}],new Set(),false);
+const second=delta([{thread:"t1",message:"m2"},{thread:"t1",message:"m2"},{thread:"t2",message:"m1"}],first.seen,true);
+const third=delta([{thread:"t1",message:"m2"},{thread:"t2",message:"m1"}],second.seen,true);
+const invalid=delta([null,{}, {thread:"t3",message:12}],third.seen,true);
+const checks=[url("telegram","@instituto_demo","Hola & gracias")==="https://t.me/instituto_demo?text=Hola%20%26%20gracias",url("telegram","instituto_demo","@consulta")==="https://t.me/instituto_demo?text=%20%40consulta",url("telegram","https://t.me/instituto_demo","Hola")===null,url("telegram","@share","Hola")===null,url("telegram","@abc?x=y","Hola")===null,url("telegram","@a","Hola")===null,url("telegram","@instituto_demo","")===null,first.newCount===0,first.pendingCount===1,second.newCount===2,second.pendingCount===2,third.newCount===0,invalid.newCount===0,invalid.pendingCount===0,delta([],third.seen,true).pendingCount===0,delta([{thread:"t1",message:"m2"}],third.seen,true).newCount===0];
+checks.forEach((ok,i)=>assert(ok,"Check "+(i+1)));
+console.log(checks.length+" Telegram and IRIS alert checks passed");
