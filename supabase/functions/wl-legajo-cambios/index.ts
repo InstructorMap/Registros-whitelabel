@@ -44,16 +44,19 @@ Deno.serve(async(req:Request)=>{
   const u=await fetch(url+"/auth/v1/user",{headers:userHeaders});if(!u.ok)return reply({error:"Acceso no autorizado"},403);
   const user=await u.json();if(!uuid(user.id))return reply({error:"Acceso no autorizado"},403);
   // RLS checks staff membership on this exact tenant and request before any privileged operation.
-  const params=new URLSearchParams({id:"eq."+id,tenant_id:"eq."+tenant,estado:"eq.PENDIENTE",select:"id,tipo,foto"});
+  const params=new URLSearchParams({id:"eq."+id,tenant_id:"eq."+tenant,estado:"eq.PENDIENTE",select:"id,tipo,foto,dni"});
   const check=await fetch(url+"/rest/v1/wl_legajo_cambios?"+params,{headers:userHeaders});
   const rows=check.ok?await check.json():[];if(!Array.isArray(rows)||rows.length!==1)return reply({error:"Acceso no autorizado o solicitud resuelta"},403);
   let photoUrl=null;
   if(op==="approve"&&rows[0].tipo==="photo"){
    const bytes=jpeg(rows[0].foto);if(!bytes)return reply({error:"Foto inválida"},400);
-   const path="legajo/"+tenant+"/"+crypto.randomUUID()+".jpg";
-   const upload=await fetch(url+"/storage/v1/object/renmcycf-media/"+path,{method:"POST",headers:{...auth,"Content-Type":"image/jpeg","x-upsert":"false"},body:bytes});
+   const keyResult=await rpc("wl_legajo_photo_object",{p_tenant:tenant,p_dni:rows[0].dni});
+   const objectId=keyResult.ok?await keyResult.json():null;
+   if(!uuid(objectId))return reply({error:"No se pudo identificar la foto del titular"},409);
+   const path="legajo-canonical/"+tenant+"/"+objectId+".jpg";
+   const upload=await fetch(url+"/storage/v1/object/renmcycf-media/"+path,{method:"POST",headers:{...auth,"Content-Type":"image/jpeg","x-upsert":"true","cache-control":"max-age=60"},body:bytes});
    if(!upload.ok)return reply({error:"No se pudo guardar la foto oficial"},503);
-   photoUrl=url+"/storage/v1/object/public/renmcycf-media/"+path;
+   photoUrl=url+"/storage/v1/object/public/renmcycf-media/"+path+"?v="+crypto.randomUUID();
   }
   const res=await rpc("wl_legajo_cambio_resolver",{p_id:id,p_tenant:tenant,p_admin:user.id,p_aprobar:op==="approve",p_foto_url:photoUrl});
   if(!res.ok||await res.json()!==true)return reply({error:"No se pudo confirmar la resolución"},409);
