@@ -8,7 +8,7 @@ const neutralStates=[...visualStates,"confirmacion","advertencia","agradecimient
 let profile=null;
 function tenantProfile(slug,host,config){
  const remaep=slug==="remaep"&&legacyHosts.has(host);
- return {remaep,slug,tenantId:config?.id||null,name:remaep?"REMAEP":String(config?.nombre_institucion||"Registro").trim().slice(0,100),directory:remaep?"":"assets/iris/white-label/",ready:remaep};
+ return {remaep,slug,tenantId:config?.id||null,name:remaep?"REMAEP":String(config?.nombre_institucion||"Registro").trim().slice(0,100),directory:remaep?"":"assets/iris/white-label/",ready:remaep,neutral:false};
 }
 const asset=(state)=>new URL((profile?.directory||"")+"iris-"+state+".webp",assetBase).href;
 function validNeutralManifest(pack){
@@ -18,6 +18,9 @@ function reactionFor(state,remaep){
  if(visualStates.has(state))return state;
  if(neutralStates.includes(state)&&!remaep)return state;
  return ({confirmacion:"respondiendo",advertencia:"preocupacion",agradecimiento:"despedida"})[state]||"reposo";
+}
+function selectVisualPack(candidate,approved){
+ return {...candidate,neutral:approved===true,directory:approved===true?"assets/iris/white-label/":candidate.remaep?"":"assets/iris/white-label/",ready:approved===true||candidate.remaep};
 }
 async function approvedNeutralPack(){
  try{
@@ -229,12 +232,11 @@ async function init(){
  try{const {data,error}=await window.db.from("wl_iris_settings").select("enabled,proactive,voice_available,greeting,dwell_seconds,max_suggestions").eq("tenant_id",tenant).maybeSingle();if(error){mounting=false;return;}dataRowPresent=!!data;settings=normalizeIrisSettings(data);}catch{mounting=false;return;}
  mounting=false;if(!eligible()||tenant!==window.currentTenantId||!settings.enabled)return;
  const candidate=tenantProfile(window.tenantSlugActivo,location.hostname,window.tenantConfigGlobal);
- if(!candidate.remaep){
-  if(!dataRowPresent||!candidate.slug)return;
-  mounting=true;candidate.ready=await approvedNeutralPack();mounting=false;
-  if(!candidate.ready||tenant!==window.currentTenantId||candidate.slug!==window.tenantSlugActivo||!eligible())return;
- }
- profile=candidate;mounted=true;
+ if(!candidate.remaep&&(!dataRowPresent||!candidate.slug))return;
+ mounting=true;const approved=await approvedNeutralPack();mounting=false;
+ const selected=selectVisualPack(candidate,approved);
+ if(!selected.ready||tenant!==window.currentTenantId||selected.slug!==window.tenantSlugActivo||!eligible())return;
+ profile=selected;mounted=true;
  if(!profile.remaep){
   answers.home={text:"¡Hola! Soy IRIS, asistente de orientación de "+profile.name+". ¿En qué puedo ayudarte?",choices:[["individual","Consultar categorías"],["fees","Consultar aranceles"],["requirements","Documentación requerida"],["verify","Verificar credencial"],["tracking","Seguir mi trámite"],["human","Contactar al equipo"]]};
   answers.institution={text:"Consultá al equipo del registro para conocer los servicios institucionales disponibles.",choices:[["human","Contactar al equipo"]]};
@@ -320,7 +322,7 @@ async function init(){
  character.alt="";character.decoding="async";visualText.append(element("strong",null,"Soy IRIS"),visualStatus);visual.append(character,visualText);
  const motion=window.matchMedia("(prefers-reduced-motion: reduce)");let visualState="reposo",visualTimer=0;
  const labels={bienvenida:"¡Bienvenido al registro!",reposo:"Disponible para orientarte",escuchando:"Te leo",pensando:"Procesando tu consulta",respondiendo:"Te cuento",orientando:"Te muestro cómo continuar",credencial:"Credenciales verificables",documentacion:"Orientación documental",invitando:"Conocé nuestras opciones",celebrando:"Solicitud recibida",preocupacion:"Estoy para ayudarte",despedida:"Hasta pronto",confirmacion:"De acuerdo",advertencia:"Revisá la información",agradecimiento:"Gracias por tu consulta"};
- function setVisual(state,settle=0){state=reactionFor(state,profile.remaep);clearTimeout(visualTimer);visualState=state;visualStatus.textContent=labels[state];const url=asset(motion.matches||document.hidden?"avatar":state);character.hidden=false;if(character.src!==url)character.src=url;if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
+ function setVisual(state,settle=0){state=reactionFor(state,!profile.neutral);clearTimeout(visualTimer);visualState=state;visualStatus.textContent=labels[state];const url=asset(motion.matches||document.hidden?"avatar":state);character.hidden=false;if(character.src!==url)character.src=url;if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
  character.onerror=()=>{if(character.src!==asset("avatar"))character.src=asset("avatar");else character.hidden=true;};motion.addEventListener?.("change",()=>{if(dialog.open)setVisual(visualState);});document.addEventListener("visibilitychange",()=>{if(dialog.open)setVisual(visualState);});
  field.addEventListener("input",()=>setVisual(field.value.trim()?"escuchando":"reposo"));
  const voiceTools=element("div","iris-voice-tools"),mic=element("button","iris-choice","🎙 Hablar"),voice=element("button","iris-choice","🔈 Activar voz"),repeat=element("button","iris-choice","Escuchar respuesta"),voiceStatus=element("p","iris-note");
