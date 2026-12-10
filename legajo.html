@@ -574,6 +574,7 @@
 
     <div id="screen-perfil" class="screen">
         <div class="max-w-md mx-auto w-full">
+            <p id="perfil-edicion-aviso" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs mb-4">Para editar tu información personal, ingresá desde tu enlace privado de seguimiento. La consulta por DNI no verifica la titularidad.</p>
             <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-center mb-6 flex flex-col items-center">
                 <div class="w-24 h-24 rounded-full border-4 overflow-hidden shadow-lg mb-4 bg-slate-100" style="border-color: var(--wl-secondary)">
                     <img id="perfil-foto-preview" src="" class="w-full h-full object-cover object-top" alt="Tu foto">
@@ -1080,7 +1081,18 @@
             }catch(e){if(errorDiv){errorDiv.textContent=e.message;safeClass('login-error','remove','hidden');}wlPrivateTracking='';}
             finally{if(btn)btn.disabled=false;}
         }
-        function privateReadOnly(){if((alumnoActual?.wl_preaut_curso_id||alumnoActual?.private_readonly)){alert('Podés consultar y descargar tu credencial. Para modificar datos privados o solicitar nuevos trámites, contactá al registro.');return true;}return false;}
+        function privateReadOnly(){if((alumnoActual?.wl_preaut_curso_id||alumnoActual?.private_readonly)){alert('Este trámite requiere un acceso autorizado.');return true;}return false;}
+        function tieneLegajoPrivado(){return !!(alumnoActual?.wl_preaut_curso_id && !alumnoActual?.dni_access && /^[a-f0-9]{64}$/.test(wlPrivateTracking));}
+        function puedeEditarPerfil(){if(tieneLegajoPrivado())return true;alert('Para proteger tus datos, abrí Mi Legajo desde tu enlace privado de seguimiento. La consulta por DNI permite ver la credencial, pero no autoriza cambios.');return false;}
+        async function actualizarLegajoPrivado(op,payload){
+            const id=String(alumnoActual.id),codigo=wlPrivateTracking;
+            const {data,error}=await window.db.functions.invoke('wl-preaut-legajo',{body:{tenant:window.currentTenantId,codigo,op,...payload}});
+            if(error||!Array.isArray(data?.carnets))throw new Error('No se pudo confirmar el cambio. Verificá tu enlace privado y los datos ingresados.');
+            if(wlPrivateTracking!==codigo||String(alumnoActual?.id)!==id)throw new Error('La sesión cambió. Volvé a abrir tu legajo.');
+            const updated=data.carnets.find(c=>String(c.id)===id);
+            if(!updated)throw new Error('No se pudo confirmar el cambio en tu credencial.');
+            carnetsDisponibles=data.carnets;alumnoActual=updated;
+        }
         async function ingresar() {
             const btn=el('btn-ingresar'),errorDiv=el('login-error'),input=el('input-dni');
             if(!btn||!errorDiv||!input)return;
@@ -1236,7 +1248,7 @@
         }
 
         function cambiarPantallaLogin(screenId) {
-            if(screenId==='screen-foto'&&privateReadOnly())return;
+            if(screenId==='screen-foto'&&!puedeEditarPerfil())return;
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             safeClass(screenId, 'add', 'active');
             
@@ -1270,6 +1282,8 @@
 
             if(tabId === 'wallet') cambiarVista('front');
             if(tabId === 'perfil' && alumnoActual) {
+                if(el('perfil-foto-preview')) el('perfil-foto-preview').src = alumnoActual.foto_perfil_url || `https://ui-avatars.com/api/?name=${encodeURIComponent((alumnoActual.nombres||'')+' '+(alumnoActual.apellidos||''))}&background=d4af37&color=0f172a`;
+                if(el('perfil-edicion-aviso')) el('perfil-edicion-aviso').classList.toggle('hidden',tieneLegajoPrivado());
                 if(el('perfil-telefono')) el('perfil-telefono').value = alumnoActual.telefono || '';
                 if(el('perfil-email')) el('perfil-email').value = alumnoActual.email || '';
                 if(el('perfil-provincia')) el('perfil-provincia').value = alumnoActual.provincia_laboral || '';
@@ -1791,7 +1805,7 @@
         }
 
         async function procesarYSubirRecorte() {
-            if (!cropperInstance) return;
+            if (!puedeEditarPerfil() || !cropperInstance) return;
             
             const btn = el('btn-guardar-recorte');
             if(!btn) return;
@@ -1811,36 +1825,15 @@
                 
                 canvas.toBlob(async (blob) => {
                     try {
-                        const fileName = `${alumnoActual.dni}_foto_${Date.now()}.jpg`;
-                        const fileToUpload = new File([blob], fileName, { type: "image/jpeg" });
-                        
-                        const { error: upErr } = await window.db.storage.from('renmcycf-media').upload(fileName, fileToUpload, {
-                            cacheControl: '3600',
-                            upsert: true
-                        });
-                        
-                        if(upErr) throw upErr;
-                        
-                        const fotoUrl = `${PROJECT_URL}/storage/v1/object/public/renmcycf-media/${fileName}`;
-                        
-                        // Propagar foto a TODOS los carnets del alumno
-                        await window.db.from('renmcycf_padron')
-                            .update({ foto_perfil_url: fotoUrl })
-                            .eq('dni', alumnoActual.dni)
-                            .eq('tenant_id', window.currentTenantId);
-                        
-                        alumnoActual.foto_perfil_url = fotoUrl;
-                        carnetsDisponibles.forEach(c => {
-                            if(String(c.dni) === String(alumnoActual.dni)) c.foto_perfil_url = fotoUrl;
-                        });
-
+                        if(!blob)throw new Error('No se pudo procesar la fotografía.');
+                        const foto=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('No se pudo leer la fotografía.'));reader.readAsDataURL(blob);});
+                        await actualizarLegajoPrivado('photo',{foto});
+                        await iniciarWallet();
                         alert("Foto de perfil actualizada con éxito.");
-                        
-                        if(document.getElementById('btn-cerrar-foto') && !document.getElementById('btn-cerrar-foto').classList.contains('hidden')) {
-                            switchNavTab('perfil');
-                        } else {
-                            iniciarWallet();
-                        }
+                        switchNavTab('perfil');
+                        btn.innerHTML=txt;
+                        btn.disabled=false;
+                        lucide.createIcons();
                     } catch (err) {
                         alert("Error al subir la foto: " + err.message);
                         btn.innerHTML = txt;
@@ -1858,7 +1851,7 @@
         // PERFIL
         // ==========================================
         async function guardarPerfil() {
-            if(privateReadOnly())return;
+            if(!puedeEditarPerfil())return;
             const btn = el('btn-guardar-perfil');
             if(!btn || !alumnoActual) return;
             
@@ -1876,34 +1869,13 @@
             const directorio = el('perfil-directorio').checked;
             
             try {
-                const { error } = await window.db.from('renmcycf_padron')
-                    .update({
-                        telefono: tel,
-                        email: email,
-                        provincia_laboral: provincia,
-                        facebook_url: facebook,
-                        instagram_url: instagram,
-                        linkedin_url: linkedin,
-                        figurar_directorio: directorio
-                    })
-                    .eq('dni', alumnoActual.dni)
-                    .eq('tenant_id', window.currentTenantId);
-                
-                if (error) throw error;
-                
-                // Actualizar en memoria todas las filas del alumno
-                carnetsDisponibles.forEach(c => {
-                    if(String(c.dni) === String(alumnoActual.dni)) {
-                        c.telefono = tel;
-                        c.email = email;
-                        c.provincia_laboral = provincia;
-                        c.facebook_url = facebook;
-                        c.instagram_url = instagram;
-                        c.linkedin_url = linkedin;
-                        c.figurar_directorio = directorio;
-                    }
-                });
-                
+                if(email&&!el('perfil-email').checkValidity())throw new Error('Ingresá un correo válido.');
+                await actualizarLegajoPrivado('profile',{perfil:{
+                    telefono:tel,email,provincia_laboral:provincia,
+                    facebook_url:facebook,instagram_url:instagram,linkedin_url:linkedin,
+                    figurar_directorio:directorio
+                }});
+                await iniciarWallet();
                 alert("Perfil actualizado correctamente.");
                 switchNavTab('wallet');
             } catch (err) {
