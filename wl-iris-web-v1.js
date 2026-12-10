@@ -101,18 +101,19 @@ function classify(q){
   if(/no (quiero|deseo|me interesa).*matricul/.test(q))return "objection";
   if(/renov|renuev|vencid|caduc/.test(q))return "renewal";
   if(/perdi|extravi|duplicado|reimpres/.test(q))return "replacement";
-  if(/ya.*pag|pague|comprobante|pago.*(realiz|confirm)/.test(q))return "payment";
+  if(/ya.*pag|pague|pago.*(realiz|confirm)|comprobante.*(envi|valid|recib|perdi|rechaz)/.test(q))return "payment";
+  if(/requisito|documentos|documentacion|archivos.*(subir|cargar)|comprobante.*(necesit|present|subir)|que.*comprobante|donde.*(subo|cargo).*comprobante/.test(q))return "requirements";
   if(/cuanto.*(tarda|demora|tiempo)|plazo|cuando.*(aprueb|entreg|emiten)/.test(q))return "duration";
   if(/seguimiento|rastre|estado.*(tramite|expediente|solicitud)|mi.*(tramite|expediente|solicitud).*pendiente|mi.*(tramite|expediente)|no.*llego.*(carnet|credencial)/.test(q))return "tracking";
   if(/descuento|promocion|oferta|bonific|beca/.test(q))return "promotions";
   if(/beneficio|ventaja|que.*(recibo|obtengo)|para que.*matricul/.test(q))return "benefits";
-  if(/arancel|precio|cuanto.*(cuesta|sale)|costo|pag[oa]|cuotas|valor/.test(q))return "fees";
+  if(/arancel|precio|cuanto.*(cuesta|sale)|costo|\bpag[oa]\b|cuotas|valor/.test(q))return "fees";
   if(/verific|validar/.test(q))return "verify";
   if(/contact|whatsapp|humano|persona|equipo/.test(q))return "human";
-  if(/instituto|convenio|egresados|certificaci|certificados.*qr|plataforma/.test(q))return "institution";
+  if(/instituto|convenio|egresados|certificados.*qr|plataforma|emitir.*certific|digitaliz.*certific|gestion.*certific/.test(q))return "institution";
   if(cat)return cat[0];
   if(/instructor|formador|doy cursos|dict[oae].*curso/.test(q))return "instructor";
-  if(/paramedic|enfermer|auxiliar|estudi|tecnico|profesion|hice.*curso|diplomad|licenciad/.test(q))return "profile";
+  if(/paramedic|enfermer|auxiliar|estudi|tecnico|profesion|hice.*curso|diplomad|licenciad|tengo.*certificaci/.test(q))return "profile";
   if(/requisito|documentos|documentacion|archivos.*(subir|cargar)/.test(q))return "requirements";
   if(/matricul|inscri|me anoto/.test(q))return "individual";
   if(/^(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches)[ !.]*$/.test(q))return "greeting";
@@ -136,7 +137,7 @@ function resolveContext(q,session){
  if(/^(no|no gracias|ahora no|por ahora no)$/.test(text))return "decline";
  const direct=classify(text);
  const explicitInstitution=/institut|academia|capacitador|certificados|egresados|convenio|plataforma/.test(text);
- const explicitIndividual=/mi matricula|matricularme|mi credencial|mi categoria|\ba[1-4]\b/.test(text);
+ const explicitIndividual=/mi matricula|matricularme|mi credencial|mi categoria|mi inscripcion|mi tramite|mi expediente|\ba[1-4]\b/.test(text);
  const institutional=!explicitIndividual&&(explicitInstitution||session.audience==="institucional");
  if(direct==="fees"&&institutional)return "institution-fees";
  if(direct==="fees"&&explicitIndividual&&session.audience==="institucional")return "individual-fees";
@@ -229,9 +230,9 @@ async function init(){
  mounting=false;if(!eligible()||tenant!==window.currentTenantId||!settings.enabled)return;
  const candidate=tenantProfile(window.tenantSlugActivo,location.hostname,window.tenantConfigGlobal);
  if(!candidate.remaep){
-  if(!dataRowPresent)return;
+  if(!dataRowPresent||!candidate.slug)return;
   mounting=true;candidate.ready=await approvedNeutralPack();mounting=false;
-  if(!candidate.ready||tenant!==window.currentTenantId||!eligible())return;
+  if(!candidate.ready||tenant!==window.currentTenantId||candidate.slug!==window.tenantSlugActivo||!eligible())return;
  }
  profile=candidate;mounted=true;
  if(!profile.remaep){
@@ -484,7 +485,7 @@ async function init(){
   if(suggestedTopic)resetSuggestion();
   if(pendingTopic===key&&key)return;
   clearTimeout(suggestionTimer);suggestionTimer=0;pendingTopic=null;
-  if(!key||shownTopics.has(key))return;
+  if(!suggestionAllowed()||!key||shownTopics.has(key))return;
   pendingTopic=key;
   suggestionTimer=setTimeout(()=>{
    suggestionTimer=0;pendingTopic=null;
