@@ -102,8 +102,8 @@ function classify(q){
   if(/borrar.*datos|eliminar.*datos|cancel|dar.*baja|privacidad|datos personales/.test(q))return "privacy";
   if(/validez|legal|obligatori|habilita|registro.*oficial|aval.*oficial/.test(q))return "legal";
   if(/no (quiero|deseo|me interesa).*matricul/.test(q))return "objection";
-  if(/muy caro|demasiado caro|no (me alcanza|puedo pagar)|se me hace caro|fuera de mi presupuesto/.test(q))return "price-objection";
-  if(/^(y )?(como|donde) (pago|abono)$|como (puedo )?(pagar|abonar)|medios? de pago|formas? de pago|aceptan (tarjeta|transferencia|mercado pago)|pagar (con|en) (tarjeta|transferencia|cuotas)/.test(q))return "payment-methods";
+  if(/muy caro|demasiado caro|me parece caro|no (me alcanza|puedo pagar)|se me hace caro|fuera de mi presupuesto|esta caro/.test(q))return "price-objection";
+  if(/^(y )?(como|donde) (pago|abono)$|como (puedo )?(pagar|abonar)|medios? de pago|formas? de pago|aceptan (tarjeta|transferencia|mercado pago|cuotas)|pagar (con|en) (tarjeta|transferencia|cuotas)|(?:se puede|puedo) (pagar|abonar) en cuotas|hay cuotas|tienen cuotas|como se (paga|abona)/.test(q))return "payment-methods";
   if(/renov|renuev|vencid|caduc/.test(q))return "renewal";
   if(/perdi|extravi|duplicado|reimpres|no (puedo|logro) (acceder|abrir|ver).*credencial/.test(q))return "replacement";
   if(/ya.*pag|pague|pago.*(realiz|confirm)|comprobante.*(envi|valid|recib|perdi|rechaz)/.test(q))return "payment";
@@ -129,8 +129,8 @@ function freshSession(){return {audience:"general",category:"",topic:"home",hist
 function advanceSession(previous,key){
  if(key==="home")return freshSession();
  const next={...previous,history:[...previous.history]};
- if(["instructor","institution","institution-fees","institution-requirements"].includes(key)){next.audience="institucional";next.category="";}
- if(["profile","individual","individual-fees","tracking","payment","renewal","replacement","renewal-fees"].includes(key)){next.audience="individual";if(["profile","individual","tracking","payment","renewal","replacement"].includes(key))next.category="";}
+ if(["instructor","institution","institution-fees","institution-requirements","institution-price-objection","institution-payment-methods"].includes(key)){next.audience="institucional";next.category="";}
+ if(["profile","individual","individual-fees","tracking","payment","renewal","replacement","renewal-fees","individual-payment-methods"].includes(key)){next.audience="individual";if(["profile","individual","tracking","payment","renewal","replacement"].includes(key))next.category="";}
  if(Object.prototype.hasOwnProperty.call(categories,key)){next.category=key;next.audience="individual";}
  if(!["greeting","farewell","unrecognized","resume","clarify","affirm","decline"].includes(key)){next.topic=key;if(next.history.at(-1)!==key)next.history=[...next.history,key].slice(-6);}
  return next;
@@ -146,6 +146,8 @@ function resolveContext(q,session){
  const institutional=!explicitIndividual&&(explicitInstitution||session.audience==="institucional");
  if(direct==="renewal"&&/cuanto|precio|arancel|costo|valor|sale|cuesta/.test(text))return "renewal-fees";
   if(direct==="price-objection"&&institutional)return "institution-price-objection";
+ if(direct==="payment-methods"&&institutional)return "institution-payment-methods";
+ if(direct==="payment-methods"&&explicitIndividual)return "individual-payment-methods";
   if(direct==="fees"&&institutional)return "institution-fees";
  if(direct==="fees"&&explicitIndividual&&session.audience==="institucional")return "individual-fees";
  if(direct==="fees"&&["renewal","renewal-fees"].includes(session.topic)&&!explicitInstitution&&!/matricularme|inscri|alta nueva/.test(text))return "renewal-fees";
@@ -174,7 +176,8 @@ function contextAnswer(key,session){
  const cat=session.category;
  const category=cat?cat.toUpperCase():"";
  if(key==="individual-fees")return answers.fees;
-  if(key==="payment-methods"&&session.audience==="institucional")return {text:"Los medios de pago y las condiciones del programa institucional se confirman con el equipo. No envíes datos bancarios por este chat.",choices:[["human","Consultar condiciones"],["institution","Ver programa"]]};
+  if(key==="individual-payment-methods")return answers["payment-methods"];
+ if(key==="institution-payment-methods"||(key==="payment-methods"&&session.audience==="institucional"))return {text:"Los medios de pago y las condiciones del programa institucional se confirman con el equipo. No envíes datos bancarios por este chat.",choices:[["human","Consultar condiciones"],["institution","Ver programa"]]};
  if(key==="fees"&&cat)return {text:"Estás consultando por la categoría "+category+". Te muestro los aranceles oficiales vigentes; el importe y la categoría aplicables deben verificarse antes de iniciar el trámite.",choices:[["fees-route","Ver aranceles oficiales"],[cat,"Revisar categoría "+category],["orientation-"+cat,"Solicitar orientación"]]};
  if(key==="next-steps")return {text:category?"Si querés continuar con la categoría "+category+", revisá su descripción oficial y los requisitos del formulario. La selección no implica aprobación.":"Podés comparar las categorías oficiales o solicitar orientación antes de iniciar el trámite.",choices:[["individual","Comparar categorías"],["enroll","Ver formulario"],["orientation","Solicitar orientación"]]};
  if(key==="affirm"||key==="resume"){
@@ -451,7 +454,7 @@ async function init(){
   const item=contextAnswer(key,session);
   contextHint.textContent=session.topic==="home"?"Nueva orientación":session.audience==="institucional"?"Orientación a capacitadores":currentCategory?"Consulta de categoría "+currentCategory.toUpperCase():"Orientación en curso";
   reply.textContent=categories[key]?(categoryInfo(key)||"La descripción oficial no está disponible en este momento. Consultá al registro.")+"\n\nLa categoría definitiva depende de la evaluación documental.":(knowledgeAnswer(key,session)||item.text);options.replaceChildren();
-  const state=key==="affirm"?"confirmacion":key==="farewell"?"agradecimiento":["privacy","replacement","payment","price-objection","institution-price-objection"].includes(key)?"advertencia":key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"||key==="benefits"?"credencial":categories[key]||key==="individual"||key==="requirements"?"documentacion":["fees","individual-fees","institution-fees","renewal-fees","tracking","next-steps","institution-requirements","resume","payment-methods","modality"].includes(key)?"orientando":key==="unrecognized"?"preocupacion":"respondiendo";
+  const state=key==="affirm"?"confirmacion":key==="farewell"?"agradecimiento":["privacy","replacement","payment","price-objection","institution-price-objection"].includes(key)?"advertencia":key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"||key==="benefits"?"credencial":categories[key]||key==="individual"||key==="requirements"?"documentacion":["fees","individual-fees","institution-fees","renewal-fees","tracking","next-steps","institution-requirements","resume","payment-methods","institution-payment-methods","individual-payment-methods","modality"].includes(key)?"orientando":key==="unrecognized"?"preocupacion":"respondiendo";
   setVisual(state,4200);if(dialog.open)speakResponse(reply.textContent,state);
   for(const [id,originalLabel] of item.choices){
    const label=categories[id]?categoryLabel(id):originalLabel;
