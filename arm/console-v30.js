@@ -90,10 +90,38 @@ async function loadIrisResponses(key,note,root){
  for(const row of rows)root.append(commercialCard(row,key,x.rates_available,"iris"));
  }catch{if(current())note.textContent="No se pudieron cargar las respuestas comerciales. Actualizá la agenda.";}
 }
+function irisCommercialInsights(report){
+ const a=report?.arm;if(report?.connector_state!=="verified"||!a)return {available:false,metrics:[],recommendations:[]};
+ const count=k=>Number.isInteger(a[k])&&a[k]>=0?a[k]:null;
+ const drafts=count("drafts"),approved=count("approved_texts"),contacts=count("contacted_declared"),replies=count("replied_current"),overdue=count("overdue"),quotes=count("quote_drafts");
+ const recommendations=[];
+ const add=(agent,message)=>recommendations.push({agent,message});
+ if(overdue>0)add("IRIS",overdue+" revisiones vencidas: resolver acciones pendientes sin cambiar fechas para ocultar demoras.");
+ if(drafts>0&&approved===0)add("HERMES","Revisar individualmente los borradores existentes antes de preparar nuevos. No equivalen a contactos.");
+ if(contacts===0)add("RÉGULUS","No hay contactos declarados: verificar disponibilidad de canales autorizados antes de evaluar conversión.");
+ else if(replies===0)add("IRIS","Hay contactos declarados pero ninguna respuesta en el estado actual. Verificar hechos antes de decidir otro contacto.");
+ if(replies>0&&quotes===0)add("MIDAS","Evaluar las necesidades comerciales registradas; preparar propuestas solo con datos y tarifas verificados.");
+ if(contacts===null||replies===null)add("ARGOS","Cobertura incompleta de contactos o respuestas: no calcular resultados.");
+ return {available:true,metrics:[["Borradores existentes",drafts],["Textos aprobados",approved],["Contactos declarados",contacts],["Con respuesta actual",replies],["Revisiones vencidas",overdue],["Presupuestos borrador",quotes]],recommendations};
+}
+async function loadIrisInsights(key,note,root){
+ const session=seq,request=irisSeq;
+ const current=()=>session===seq&&request===irisSeq&&snapshot&&key===el("iris-project").value&&root.isConnected;
+ note.textContent="Consultando indicadores de ARGOS…";
+ try{const {data,error}=await deadline(db.rpc("asari_arm_argos",{p_project:key}));if(error)throw error;if(!current())return;
+ const x=irisCommercialInsights(data);root.replaceChildren();
+ if(!x.available){note.textContent="Sin cobertura verificada de indicadores comerciales.";return;}
+ note.textContent="Indicadores actuales de ARGOS · "+(data.as_of?fmt(data.as_of):"fecha no disponible")+". No representan una cohorte ni ventas acreditadas.";
+ const grid=document.createElement("div");grid.className="grid";for(const [label,value] of x.metrics)tile(grid,label,value===null?"Sin datos":value);root.append(grid);
+ for(const rec of x.recommendations){const d=document.createElement("div");d.className="tile";line(d,rec.agent+" · Recomendación");line(d,rec.message);root.append(d);}
+ if(!x.recommendations.length)line(root,"Sin recomendaciones de estas reglas; no implica que no existan otras tareas.");
+ line(root,"Sin medición de objeciones por conversación ni atribución de ventas. No se infieren preferencias de clientes a partir de borradores.");
+ }catch{if(current())note.textContent="No se pudieron consultar los indicadores de ARGOS.";}
+}
 function renderIrisAgenda(rows,key){
  const root=el("iris-list"), controls=document.createElement("div"),label=document.createElement("label"),select=document.createElement("select"),count=document.createElement("p"),list=document.createElement("div"),searchLabel=document.createElement("label"),search=document.createElement("input");controls.className="tile";label.textContent="Bandeja de trabajo IRIS";count.className="muted";count.setAttribute("role","status");
  for(const [v,t] of [["active","Prioridades activas"],["overdue","Revisiones vencidas"],["ready","Texto aprobado · verificar canal"],["replied","Respuestas recibidas"],["awaiting","Esperando respuesta"],["review","Revisión de evidencia / borrador"],["blocked","Bloqueados o sin evidencia vigente"],["closed","Cerrados / excluidos"],["all","Todos los seguimientos"]]){const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o);}
- label.append(select);searchLabel.textContent="Buscar institución";search.type="search";search.placeholder="Nombre de institución";search.maxLength=120;searchLabel.append(search);controls.append(label,searchLabel,count);root.replaceChildren(controls,list);const responses=document.createElement("section");responses.className="tile";const heading=document.createElement("h3");heading.textContent="Respuestas y necesidades comerciales";const note=document.createElement("p");note.className="muted";note.setAttribute("role","status");const items=document.createElement("div");responses.append(heading,note,items);root.append(responses);loadIrisResponses(key,note,items);
+ label.append(select);searchLabel.textContent="Buscar institución";search.type="search";search.placeholder="Nombre de institución";search.maxLength=120;searchLabel.append(search);controls.append(label,searchLabel,count);root.replaceChildren(controls,list);const insights=document.createElement("section");insights.className="tile";const insightHeading=document.createElement("h3");insightHeading.textContent="Optimización comercial · IRIS y ARGOS";const insightNote=document.createElement("p");insightNote.className="muted";insightNote.setAttribute("role","status");const insightRoot=document.createElement("div");insights.append(insightHeading,insightNote,insightRoot);root.prepend(insights);loadIrisInsights(key,insightNote,insightRoot);const responses=document.createElement("section");responses.className="tile";const heading=document.createElement("h3");heading.textContent="Respuestas y necesidades comerciales";const note=document.createElement("p");note.className="muted";note.setAttribute("role","status");const items=document.createElement("div");responses.append(heading,note,items);root.append(responses);loadIrisResponses(key,note,items);
  function draw(){if(key!==el("iris-project").value||!snapshot)return;const items=irisAgenda(rows,select.value).filter(({row})=>irisSearchMatch(row,search.value));count.textContent=items.length+" de "+rows.length+" seguimientos cargados · prioridad interna, no autorización de envío";list.replaceChildren();for(const {row} of items)list.append(irisCard(row,key));if(!items.length)line(list,"No hay seguimientos en esta bandeja.");}
  select.onchange=draw;search.oninput=draw;draw();
 }
