@@ -75,7 +75,7 @@ const answers={
  instructor:{text:"Podemos orientarte sobre las categorías oficiales y el programa de certificaciones para tus capacitaciones. No necesitás tener un instituto grande ni dejar de utilizar tu sistema actual.",choices:[["individual","Consultar categorías de matriculación"],["institution","Digitalizar o complementar mis certificaciones"],["human","Conversar con el equipo"]]},
  institution:{text:"REMAEP ofrece opciones de certificación verificable, gestión de egresados e identidad institucional. Si ya utilizás QR o una plataforma, podemos evaluar servicios complementarios. Las condiciones se revisan según tu actividad.",choices:[["institution-form","Solicitar información institucional"],["institution-program","Ver el programa"],["human","Hablar sobre mi proyecto"]]},
  benefits:{text:"La matriculación privada permite acreditar tu formación mediante una credencial verificable, acceder al legajo digital y consultar los recursos del registro. La incorporación al directorio depende de las condiciones aplicables y tu elección. No sustituye una matrícula habilitante oficial.",choices:[["individual","Elegir mi categoría"],["fees","Consultar aranceles"],["enroll","Iniciar matriculación"]]},
- tracking:{text:"La consulta pública por DNI todavía no está habilitada. Podés consultar el estado con el equipo del registro. IRIS no solicita DNI ni muestra expedientes personales en este chat.",choices:[["tracking-route","Ir a seguimiento"],["human","Solicitar ayuda al registro"]]},
+ tracking:{text:"Si recibiste un código privado de inscripción preautorizada, podés consultar el estado directamente en la sección Seguimiento, sin iniciar sesión. Si tu inscripción es ordinaria o no tenés el código, contactá al registro. IRIS no solicita DNI ni códigos en este chat.",choices:[["tracking-route","Ir a seguimiento"],["human","Solicitar ayuda al registro"]]},
  fees:{text:"Los aranceles se consultan en la sección oficial, donde se muestran los valores vigentes. No se cotizan importes estimados en este chat.",choices:[["fees-route","Ver aranceles oficiales"],["individual","Elegir categoría"]]},
  verify:{text:"Podés usar el validador público del registro. IRIS no comprueba matrículas ni documentos dentro de esta conversación.",choices:[["verify-route","Abrir verificador"],["home","Otra consulta"]]},
  unrecognized:{text:"No encontré una respuesta precisa para tu consulta. Puedo orientarte con las opciones del registro o ayudarte a contactar al equipo.",choices:[["home","Ver opciones"],["human","Hablar con el equipo"]]},
@@ -193,7 +193,7 @@ function preferredVoice(voices){
 const guidanceTargets={
  "seccion-categorias":{target:"#seccion-categorias",text:"Compará las categorías y sus requisitos oficiales."},
  "seccion-institucional":{target:"#seccion-institucional",text:"Acá podés consultar la información institucional del registro."},
- "seccion-tracking":{target:"#track-dni",text:"Esta es la sección de seguimiento. La consulta pública por DNI todavía no está habilitada."},
+ "seccion-tracking":{target:"#track-code",text:"Si tenés un código privado de seguimiento, ingresalo en el formulario oficial. Para los demás trámites, contactá al registro."},
  "seccion-aranceles":{target:"#grid-aranceles-publicos",text:"Acá están publicados los aranceles de las categorías."},
  "seccion-inscripcion":{target:"#form-inscripcion",text:"Completá el formulario oficial. Revisá los datos antes de enviarlos."},
  "seccion-verificacion":{target:"#search-input",text:"Utilizá el buscador oficial para verificar una credencial."},
