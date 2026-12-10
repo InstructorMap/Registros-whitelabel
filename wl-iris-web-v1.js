@@ -100,23 +100,23 @@ function classify(q){
   if(/validez|legal|obligatori|habilita|registro.*oficial|aval.*oficial/.test(q))return "legal";
   if(/no (quiero|deseo|me interesa).*matricul/.test(q))return "objection";
   if(/renov|renuev|vencid|caduc/.test(q))return "renewal";
-  if(/perdi|extravi|duplicado|reimpres/.test(q))return "replacement";
+  if(/perdi|extravi|duplicado|reimpres|no (puedo|logro) (acceder|abrir|ver).*credencial/.test(q))return "replacement";
   if(/ya.*pag|pague|pago.*(realiz|confirm)|comprobante.*(envi|valid|recib|perdi|rechaz)/.test(q))return "payment";
-  if(/requisito|documentos|documentacion|archivos.*(subir|cargar)|comprobante.*(necesit|present|subir)|que.*comprobante|donde.*(subo|cargo).*comprobante/.test(q))return "requirements";
+  if(/requisito|documentos|documentacion|archivos.*(subir|cargar)|comprobante.*(necesit|present|subir)|que.*comprobante|donde.*(subo|cargo).*comprobante|que (debo|tengo que) (presentar|adjuntar|subir)/.test(q))return "requirements";
   if(/cuanto.*(tarda|demora|tiempo)|plazo|cuando.*(aprueb|entreg|emiten)/.test(q))return "duration";
   if(/seguimiento|rastre|estado.*(tramite|expediente|solicitud)|mi.*(tramite|expediente|solicitud).*pendiente|mi.*(tramite|expediente)|no.*llego.*(carnet|credencial)/.test(q))return "tracking";
   if(/descuento|promocion|oferta|bonific|beca/.test(q))return "promotions";
   if(/beneficio|ventaja|que.*(recibo|obtengo)|para que.*matricul/.test(q))return "benefits";
-  if(/arancel|precio|cuanto.*(cuesta|sale)|costo|\bpag[oa]\b|cuotas|valor/.test(q))return "fees";
+  if(/arancel|precio|cuanto.*(cuesta|sale|vale)|costo|\bpag[oa]\b|cuotas|valor/.test(q))return "fees";
   if(/verific|validar/.test(q))return "verify";
-  if(/contact|whatsapp|humano|persona|equipo/.test(q))return "human";
+  if(/contact|whatsapp|humano|persona|equipo|\basesor(?:a)?\b/.test(q))return "human";
   if(/instituto|convenio|egresados|certificados.*qr|plataforma|emitir.*certific|digitaliz.*certific|gestion.*certific/.test(q))return "institution";
   if(cat)return cat[0];
   if(/instructor|formador|doy cursos|dict[oae].*curso/.test(q))return "instructor";
   if(/paramedic|enfermer|auxiliar|estudi|tecnico|profesion|hice.*curso|diplomad|licenciad|tengo.*certificaci/.test(q))return "profile";
   if(/requisito|documentos|documentacion|archivos.*(subir|cargar)/.test(q))return "requirements";
   if(/matricul|inscri|me anoto/.test(q))return "individual";
-  if(/^(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches)[ !.]*$/.test(q))return "greeting";
+  if(/^(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches)(?: iris)?[ !.]*$/.test(q))return "greeting";
   if(/^(gracias|muchas gracias|chau|adios|hasta luego)[ !.]*$/.test(q))return "farewell";
   return "unrecognized";
  }
