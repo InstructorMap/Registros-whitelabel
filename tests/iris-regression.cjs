@@ -45,11 +45,20 @@ for(const [q,want] of [["hola iris","greeting"],["cuanto vale la matricula","fee
 // IRIS 7.3: context, commercial objections and speech.
 for(const [q,want] of [["cuanto cuesta renovar","renewal-fees"],["como pago","payment-methods"],["muy caro","price-objection"],["es presencial","modality"],["tengo una academia","institution"],["comprobar certificado","verify"]])check(q,api.resolveContext(q,api.freshSession())===want);
 const institutionalSession=api.advanceSession(api.freshSession(),"institution");
-for(const [q,want] of [["no me alcanza","institution-price-objection"],["que papeles","institution-requirements"],["como pago","payment-methods"]])check(q,api.resolveContext(q,institutionalSession)===want);
+for(const [q,want] of [["no me alcanza","institution-price-objection"],["que papeles","institution-requirements"],["como pago","institution-payment-methods"]])check(q,api.resolveContext(q,institutionalSession)===want);
 const speech=new Function(extract("function preferredVoice(","const guidanceTargets=")+";return {preferredVoice,spokenText};")();
 check("Argentine feminine voice",speech.preferredVoice([{name:"Laura",lang:"es-ES"},{name:"Valentina",lang:"es-AR"}]).lang==="es-AR");
 check("Latin American feminine voice",speech.preferredVoice([{name:"Laura",lang:"es-ES"},{name:"Paulina",lang:"es-MX"}]).lang==="es-MX");
 check("no Spanish voice",speech.preferredVoice([{name:"English",lang:"en-US"}])===null);
 check("speak acronyms",speech.spokenText("A2 · DNI · QR · ARS")==="A 2 · D N I · cu erre · pesos argentinos");
+
+
+// Release 7.4: payment context and commercial phrases.
+for(const [q,want] of [["me parece caro","price-objection"],["aceptan cuotas","payment-methods"],["como se paga","payment-methods"],["como pagar el programa del instituto","institution-payment-methods"]])check(q,api.resolveContext(q,api.freshSession())===want);
+check("personal payment switches institutional context",api.resolveContext("como pagar mi matricula",institutionalSession)==="individual-payment-methods");
+check("institutional payment retains audience",api.advanceSession(api.freshSession(),"institution-payment-methods").audience==="institucional");
+check("individual payment switches audience",api.advanceSession(institutionalSession,"individual-payment-methods").audience==="individual");
+check("approved pack in main",officialManifest.approved===true&&officialManifest.version===2);
+check("consented analytics",portal.includes('localStorage.getItem(key)!=="yes"'));
 
 console.log(count+" regression checks passed");
