@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "approved": false,
+  "style": "photorealistic-institutional",
+  "brandNeutral": true,
+  "format": "animated-webp",
+  "states": [
+    "bienvenida",
+    "reposo",
+    "escuchando",
+    "pensando",
+    "respondiendo",
+    "orientando",
+    "credencial",
+    "documentacion",
+    "invitando",
+    "celebrando",
+    "preocupacion",
+    "despedida",
+    "confirmacion",
+    "advertencia",
+    "agradecimiento"
+  ],
+  "staticFallback": "iris-avatar.webp",
+  "note": "Pending delivery and visual approval of all 15 neutral animations. Do not activate before verification."
+}
