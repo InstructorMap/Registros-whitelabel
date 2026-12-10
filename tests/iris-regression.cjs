@@ -98,4 +98,14 @@ check("no raw sensitive query retained",!JSON.stringify(api.turn("DNI 12345678",
 check("session history bounded",api.sanitizeSession({history:Array(20).fill("fees")}).history.length===6);
 check("invalid context discarded",api.sanitizeSession({topic:"__proto__",category:"unknown",audience:"invalid"}).topic==="home");
 check("web uses shared core",portal.includes('src="iris-core-v1.js"')&&source.includes("globalThis.IRISCore.create(profile,settings)"));
+
+// The deployed adapter bundles the same versioned engine, not a separate implementation.
+const serverCore=fs.readFileSync(path.join(__dirname,"..","supabase","functions","asari-arm-iris-core","iris-core-v1.js"),"utf8");
+const serverAdapter=fs.readFileSync(path.join(__dirname,"..","supabase","functions","asari-arm-iris-core","index.ts"),"utf8");
+check("web/server source parity",coreSource===serverCore);
+check("server uses shared turn",serverAdapter.includes('import "./iris-core-v1.js"')&&serverAdapter.includes("engine.turn(b.query,prior"));
+check("server context project boundary",serverAdapter.includes("b.session?.project===b.project"));
+check("server resolves knowledge internally",serverAdapter.includes("asari_arm_iris_core_knowledge"));
+check("private adapter requires service authorization",serverAdapter.includes('req.headers.get("authorization")!=="Bearer "+key'));
+
 console.log(count+" regression checks passed");
