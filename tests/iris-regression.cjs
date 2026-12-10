@@ -5,12 +5,15 @@ const source=fs.readFileSync(path.join(__dirname,"..","wl-iris-web-v1.js"),"utf8
 new Function(source);
 function extract(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);if(a<0||b<0)throw Error("Missing test boundary: "+start);return source.slice(a,b);}
 const categories={a1:"A1",a2:"A2",a3:"A3",a4:"A4"};
-const api=new Function("const categories="+JSON.stringify(categories)+";const answers={};"+extract("function classify(q)","Object.assign(answers,{")+";return {freshSession,advanceSession,resolveContext,prepareContext};")();
+const coreSource=fs.readFileSync(path.join(__dirname,"..","iris-core-v1.js"),"utf8");
+const core=new Function(coreSource+";return globalThis.IRISCore;")();
+const api=core.create({remaep:true,name:"REMAEP"});
 const states=["bienvenida","reposo","escuchando","pensando","respondiendo","orientando","credencial","documentacion","invitando","celebrando","preocupacion","despedida","confirmacion","advertencia","agradecimiento"];
 const visual=new Function("const visualStates=new Set("+JSON.stringify(states.slice(0,12))+");const neutralStates="+JSON.stringify(states)+";"+extract("function validNeutralManifest(","async function approvedNeutralPack")+";return {validNeutralManifest,reactionFor};")();
 const packSelector=new Function(extract("function selectVisualPack(","async function approvedNeutralPack")+";return selectVisualPack;")();
 const settings=new Function(extract("function normalizeIrisSettings(","let mounted=")+";return normalizeIrisSettings;")();
-const kb=new Function("const categories="+JSON.stringify(categories)+";"+extract("function publishedFees(","function contactHref(")+";return {publishedFees,knowledgeAnswer};")();
+const publishedFees=new Function("const categories="+JSON.stringify(categories)+";"+extract("function publishedFees(","function publishedRequirements(")+";return publishedFees;")();
+const kb={publishedFees,knowledgeAnswer:(key,session,doc)=>api.knowledgeAnswer(key,session,{fees:publishedFees(doc)})};
 let count=0;
 function check(name,ok){if(!ok)throw Error("FAIL: "+name);count++;}
 const sequences=[
@@ -80,4 +83,19 @@ const compareSession=api.advanceSession(api.prepareContext("que diferencia hay e
 check("followup plural fees",api.resolveContext("y cuanto cuestan",compareSession)==="fees");
 check("followup preserves requested categories",api.prepareContext("y cuanto cuestan",compareSession,"fees").compareCategories.join(",")==="a1,a2");
 
+// Omnichannel core: same state transitions, bounded context, tenant-specific knowledge.
+const another=core.create({remaep:false,name:"Registro de prueba"});
+check("tenant greeting isolated",another.answer("home",another.freshSession()).text.includes("Registro de prueba"));
+check("no REMAEP program leak",!another.turn("tengo un instituto",null).text.includes("REMAEP"));
+check("no unrelated institution offer",another.turn("tengo un instituto",null).text.includes("Consultá al equipo"));
+const x=api.turn("qué diferencia hay entre A1 y A2",null,{categories:{a1:"Profesionales",a2:"Capacitaciones"}});
+const y=api.turn("y cuánto cuestan",x.session,{fees:{a1:"$100 ARS por año",a2:"$200 ARS por año",a3:"$300 ARS por año"}});
+check("shared comparative intent",x.intent==="compare-categories");
+check("shared comparative answer",x.text.includes("Profesionales")&&x.text.includes("Capacitaciones"));
+check("shared fee context",y.text.includes("$100")&&y.text.includes("$200")&&!y.text.includes("$300"));
+check("no fabricated fee",api.turn("precio A1",null).text.includes("No hay"));
+check("no raw sensitive query retained",!JSON.stringify(api.turn("DNI 12345678",null)).includes("12345678"));
+check("session history bounded",api.sanitizeSession({history:Array(20).fill("fees")}).history.length===6);
+check("invalid context discarded",api.sanitizeSession({topic:"__proto__",category:"unknown",audience:"invalid"}).topic==="home");
+check("web uses shared core",portal.includes('src="iris-core-v1.js"')&&source.includes("globalThis.IRISCore.create(profile,settings)"));
 console.log(count+" regression checks passed");
