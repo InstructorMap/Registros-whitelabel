@@ -1,0 +1,11 @@
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
+const source=fs.readFileSync(path.join(__dirname,"..","arm","console-v30.js"),"utf8");
+new Function(source);
+const a=source.indexOf("function irisCommercialInsights("),b=source.indexOf("async function loadIrisInsights(",a);
+assert(a>=0&&b>a);
+const fn=new Function(source.slice(a,b)+";return irisCommercialInsights;")();
+const baseline={connector_state:"verified",arm:{drafts:26,approved_texts:0,contacted_declared:0,replied_current:0,overdue:11,quote_drafts:0}};
+const out=fn(baseline),has=(result,agent)=>result.recommendations.some(x=>x.agent===agent);
+const checks=[out.available,out.metrics.length===6,has(out,"IRIS"),has(out,"HERMES"),has(out,"RÉGULUS"),!fn({connector_state:"blocked",arm:baseline.arm}).available,fn({connector_state:"verified",arm:{}}).metrics.every(x=>x[1]===null),has(fn({connector_state:"verified",arm:{}}),"ARGOS"),has(fn({...baseline,arm:{...baseline.arm,contacted_declared:3,replied_current:2}}),"MIDAS"),!has(fn({...baseline,arm:{...baseline.arm,approved_texts:2}}),"HERMES"),!has(fn({...baseline,arm:{...baseline.arm,overdue:0,contacted_declared:0}}),"IRIS"),fn({...baseline,arm:{...baseline.arm,drafts:-1}}).metrics[0][1]===null];
+checks.forEach((ok,i)=>assert(ok,"Check "+(i+1)));
+console.log(checks.length+" IRIS insights checks passed");
