@@ -236,6 +236,12 @@
         /* Foto rectangular: sin border-radius en el cropper */
         .cropper-view-box, .cropper-face { border-radius: 0; }
         .cropper-line, .cropper-point { background-color: var(--wl-secondary); }
+        #screen-foto .wl-photo-primary { background: #18365d; color: #fff; border: 1px solid #18365d; min-height: 52px; }
+        #screen-foto .wl-photo-primary:hover { background: #102744; }
+        #screen-foto .wl-photo-primary svg { color: #fff; }
+        #screen-foto .wl-photo-primary:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
+        .wl-crop-roseta { position:absolute; pointer-events:none; z-index:3; object-fit:fill; max-width:none !important; max-height:none !important; opacity:.88; }
+        .wl-crop-face-guide { position:absolute; inset:8% 15%; border:2px dashed rgba(255,255,255,.85); border-radius:48%; pointer-events:none; z-index:3; box-shadow:0 0 0 1px rgba(15,23,42,.4); }
         
         .skeleton {
             background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
@@ -461,27 +467,37 @@
             </div>
 
             <div id="foto-selector-ui" class="flex-1 flex flex-col justify-center gap-3">
-                <button class="text-white shadow-lg py-4 px-6 rounded-xl font-black text-[13px] flex items-center justify-center gap-2 transition-transform active:scale-95" 
-                        style="background: var(--wl-primary)" 
-                        onclick="document.getElementById('input-foto-camara').click()">
-                    <i data-lucide="camera" class="w-5 h-5" style="color: var(--wl-secondary)"></i> TOMAR FOTO
+                <button type="button" class="wl-photo-primary shadow-lg py-4 px-6 rounded-xl font-black text-[13px] flex items-center justify-center gap-2 transition-transform active:scale-95" onclick="abrirCamaraLegajo()">
+                    <i data-lucide="camera" class="w-5 h-5"></i> TOMAR FOTO CON CÁMARA
                 </button>
                 <button class="bg-white border-2 border-slate-200 text-slate-700 py-4 px-6 rounded-xl font-bold text-[13px] flex items-center justify-center gap-2 transition-transform active:scale-95" onclick="document.getElementById('input-foto-oficial').click()">
                     <i data-lucide="image-plus" class="w-5 h-5 text-blue-600"></i> SUBIR DESDE GALERÍA
                 </button>
+                <button type="button" id="foto-native-fallback" class="hidden border border-slate-200 rounded-xl py-3 text-blue-700 font-bold text-xs" onclick="document.getElementById('input-foto-camara').click()">USAR CÁMARA DEL TELÉFONO</button>
                 <input type="file" id="input-foto-oficial" accept="image/*" class="hidden" onchange="iniciarRecorte(this)">
                 <input type="file" id="input-foto-camara" accept="image/*" capture="user" class="hidden" onchange="iniciarRecorte(this)">
                 <button id="btn-cerrar-foto" onclick="switchNavTab('perfil')" class="hidden mt-4 text-[10px] font-black uppercase text-slate-400 underline">Cancelar y volver</button>
             </div>
 
+            <div id="foto-camera-ui" class="hidden flex-col gap-3 mt-2">
+                <p class="text-xs text-slate-600 font-semibold">Ubicá tu rostro dentro de la guía. Después podrás ajustar la roseta de la credencial.</p>
+                <div class="relative bg-slate-900 rounded-xl overflow-hidden mx-auto w-full" style="aspect-ratio:3/4; max-height:48vh;">
+                    <video id="foto-camera-video" autoplay muted playsinline class="w-full h-full object-cover" style="transform:scaleX(-1)"></video>
+                    <div class="wl-crop-face-guide" aria-hidden="true"></div>
+                </div>
+                <button type="button" id="foto-camera-shot" disabled class="wl-photo-primary rounded-xl py-3 font-bold disabled:opacity-50" onclick="capturarFotoLegajo()">CAPTURAR FOTO</button>
+                <button type="button" class="rounded-xl py-3 border border-slate-200 text-slate-700 font-bold" onclick="cerrarCamaraLegajo()">VOLVER</button>
+                <button type="button" class="text-xs text-blue-700 font-semibold underline" onclick="cerrarCamaraLegajo();document.getElementById('input-foto-camara').click()">Usar cámara del teléfono</button>
+            </div>
             <div id="foto-cropper-ui" class="hidden flex-col w-full gap-4 mt-2">
+                <p class="text-xs font-semibold text-slate-700">Mové y acercá la foto hasta encuadrar tu rostro dentro de la roseta. La guía no se guarda sobre la imagen.</p>
                 <div class="w-full bg-slate-900 rounded-xl overflow-hidden shadow-inner flex items-center justify-center" style="height: 45vh; min-height: 250px;">
                     <img id="image-to-crop" src="" style="max-width: 100%; max-height: 100%; display: block;" alt="Imagen a recortar">
                 </div>
                 <div class="flex gap-3 w-full">
                     <button class="flex-1 bg-slate-200 text-slate-700 py-3.5 rounded-xl font-black text-xs transition-transform active:scale-95" onclick="cancelarRecorte()">VOLVER</button>
                     <button class="flex-[2] shadow-md py-3.5 rounded-xl font-black text-xs transition-transform active:scale-95" 
-                            style="background: var(--wl-secondary); color: var(--wl-primary)" 
+                            style="background: #18365d; color: #fff" 
                             id="btn-guardar-recorte" onclick="procesarYSubirRecorte()">GUARDAR ENCUADRE</button>
                 </div>
             </div>
@@ -896,6 +912,48 @@
         let bgCredencialDorso = '';
         let rosetaUrl = '';
         let cropperInstance = null;
+        let wlPhotoStream = null;
+        let wlCameraAttempt = 0;
+        let wlPhotoObjectUrl = '';
+        function detenerCamaraLegajo(){
+            wlCameraAttempt++;
+            if(wlPhotoStream){wlPhotoStream.getTracks().forEach(t=>t.stop());wlPhotoStream=null;}
+            const video=el('foto-camera-video');if(video)video.srcObject=null;
+        }
+        function cerrarCamaraLegajo(){
+            detenerCamaraLegajo();
+            safeClass('foto-camera-ui','remove','flex');safeClass('foto-camera-ui','add','hidden');
+            safeClass('foto-selector-ui','remove','hidden');safeClass('foto-selector-ui','add','flex');
+        }
+        async function abrirCamaraLegajo(){
+            if(!puedeEditarPerfil())return;
+            if(!navigator.mediaDevices?.getUserMedia){el('input-foto-camara').click();return;}
+            detenerCamaraLegajo();const attempt=wlCameraAttempt;
+            safeClass('foto-selector-ui','remove','flex');safeClass('foto-selector-ui','add','hidden');
+            safeClass('foto-camera-ui','remove','hidden');safeClass('foto-camera-ui','add','flex');
+            el('foto-camera-shot').disabled=true;
+            try{
+                const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:960}},audio:false});
+                if(attempt!==wlCameraAttempt){stream.getTracks().forEach(t=>t.stop());return;}
+                wlPhotoStream=stream;const v=el('foto-camera-video');v.srcObject=stream;
+                await v.play();if(attempt===wlCameraAttempt)el('foto-camera-shot').disabled=false;
+            }catch(e){
+                if(attempt!==wlCameraAttempt)return;
+                cerrarCamaraLegajo();
+                alert('No pudimos abrir la cámara integrada. Usá el botón de cámara del teléfono o permití el acceso a la cámara en el navegador.');
+                // Keep native capture available on a new explicit tap.
+                el('foto-native-fallback')?.classList.remove('hidden');
+            }
+        }
+        function capturarFotoLegajo(){
+            const v=el('foto-camera-video');if(!wlPhotoStream||!v?.videoWidth||!v.videoHeight)return;
+            const canvas=document.createElement('canvas');
+            const ratio=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight));
+            canvas.width=Math.round(v.videoWidth*ratio);canvas.height=Math.round(v.videoHeight*ratio);
+            canvas.getContext('2d').drawImage(v,0,0,canvas.width,canvas.height);
+            canvas.toBlob(blob=>{if(!blob)return;cerrarCamaraLegajo();abrirRecorteFoto(blob);},'image/jpeg',.92);
+        }
+        window.addEventListener('pagehide',detenerCamaraLegajo);
 
         /* =========================================================
            INYECCIÓN #1 — PRECIOS DE INSCRIPCIÓN POR CATEGORÍA
@@ -1189,6 +1247,7 @@
         }
 
         function cerrarSesion() {
+            detenerCamaraLegajo();
             limpiarLegajoPrivado();
             wlPrivateTracking='';
             alumnoActual = null;
@@ -1271,6 +1330,7 @@
 
         function cambiarPantallaLogin(screenId) {
             if(screenId==='screen-foto'&&!puedeEditarPerfil())return;
+            detenerCamaraLegajo();
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             safeClass(screenId, 'add', 'active');
             
@@ -1281,6 +1341,7 @@
             if(screenId === 'screen-tc') toggleBotonAceptar();
             
             if(screenId === 'screen-foto') {
+                cerrarCamaraLegajo();
                 safeClass('foto-cropper-ui', 'remove', 'flex');
                 safeClass('foto-cropper-ui', 'add', 'hidden');
                 safeClass('foto-selector-ui', 'remove', 'hidden');
@@ -1295,6 +1356,7 @@
         }
 
         function switchNavTab(tabId) {
+            detenerCamaraLegajo();
             document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
             const tabBtn = el(`nav-${tabId}`);
             if(tabBtn) tabBtn.classList.add('active');
@@ -1786,32 +1848,38 @@
         // FOTO CROPPER
         // ==========================================
         function iniciarRecorte(inputElement) {
-            const file = inputElement.files[0];
-            if (!file) return;
-            if (file.size > 8 * 1024 * 1024) return alert("Archivo muy pesado. Máximo 8MB.");
-            
-            if(el('image-to-crop')) el('image-to-crop').src = URL.createObjectURL(file);
-            
-            safeClass('foto-selector-ui', 'remove', 'flex');
-            safeClass('foto-selector-ui', 'add', 'hidden');
-            safeClass('foto-cropper-ui', 'remove', 'hidden');
-            safeClass('foto-cropper-ui', 'add', 'flex');
-            
-            if (cropperInstance) cropperInstance.destroy();
-            
-            const imgToCrop = el('image-to-crop');
-            if(imgToCrop) {
-                cropperInstance = new Cropper(imgToCrop, {
-                    aspectRatio: 3 / 4,          // ← Foto rectangular (retrato)
-                    viewMode: 1,
-                    dragMode: 'move',
-                    autoCropArea: 0.85,
-                    center: true,
-                    highlight: false,
-                    cropBoxMovable: false,
-                    toggleDragModeOnDblclick: false
-                });
-            }
+            const file=inputElement.files?.[0];inputElement.value='';
+            if(file)abrirRecorteFoto(file);
+        }
+        function instalarGuiaRoseta(){
+            const box=el('foto-cropper-ui')?.querySelector('.cropper-crop-box');
+            if(!box)return;
+            box.querySelectorAll('.wl-crop-roseta,.wl-crop-face-guide').forEach(x=>x.remove());
+            const p=configDiseno.foto,r=configDiseno.roseta;
+            const valid=p&&r&&[p.width,p.height,p.left,p.top,r.width,r.height,r.left,r.top].every(v=>Number.isFinite(Number(v)))&&Number(p.width)>0&&Number(p.height)>0&&Number(r.width)>0&&Number(r.height)>0;
+            const guide=()=>{const oval=document.createElement('div');oval.className='wl-crop-face-guide';oval.setAttribute('aria-hidden','true');box.append(oval);};
+            if(!rosetaUrl||!valid){guide();return;}
+            const img=document.createElement('img');img.className='wl-crop-roseta';img.alt='';img.setAttribute('aria-hidden','true');
+            Object.assign(img.style,{left:((r.left-r.width/2)-(p.left-p.width/2))/p.width*100+'%',top:((r.top-r.height/2)-(p.top-p.height/2))/p.height*100+'%',width:r.width/p.width*100+'%',height:r.height/p.height*100+'%'});
+            img.onerror=()=>{img.remove();guide();};img.src=rosetaUrl;box.append(img);
+        }
+        function abrirRecorteFoto(file) {
+            if(!puedeEditarPerfil())return;
+            if(file.size>8*1024*1024){alert('Archivo muy pesado. Máximo 8MB.');return;}
+            if(!file.type.startsWith('image/')){alert('Seleccioná una imagen válida.');return;}
+            if(typeof Cropper!=='function'){alert('No se pudo cargar el recortador. Recargá la página.');return;}
+            if(cropperInstance){cropperInstance.destroy();cropperInstance=null;}
+            if(wlPhotoObjectUrl)URL.revokeObjectURL(wlPhotoObjectUrl);
+            wlPhotoObjectUrl=URL.createObjectURL(file);
+            const img=el('image-to-crop');
+            safeClass('foto-selector-ui','remove','flex');safeClass('foto-selector-ui','add','hidden');
+            safeClass('foto-cropper-ui','remove','hidden');safeClass('foto-cropper-ui','add','flex');
+            img.src=wlPhotoObjectUrl;
+            cropperInstance=new Cropper(img,{
+                aspectRatio:3/4,viewMode:1,dragMode:'move',autoCropArea:.85,center:true,
+                highlight:false,cropBoxMovable:false,toggleDragModeOnDblclick:false,
+                ready(){instalarGuiaRoseta();}
+            });
         }
 
         function cancelarRecorte() {
@@ -1820,6 +1888,7 @@
                 cropperInstance = null;
             }
             
+            if(wlPhotoObjectUrl){URL.revokeObjectURL(wlPhotoObjectUrl);wlPhotoObjectUrl='';}
             safeClass('foto-cropper-ui', 'remove', 'flex');
             safeClass('foto-cropper-ui', 'add', 'hidden');
             safeClass('foto-selector-ui', 'remove', 'hidden');
@@ -1857,6 +1926,7 @@
                             await solicitarCambioLegajo('photo',{foto});
                             alert("Foto recibida. Se incorporará a tu credencial después de la revisión del registro.");
                         }
+                        cancelarRecorte();
                         switchNavTab('perfil');
                         btn.innerHTML=txt;
                         btn.disabled=false;
