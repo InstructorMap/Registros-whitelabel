@@ -1,0 +1,11 @@
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
+const source=fs.readFileSync(path.join(__dirname,"..","arm","console-v30.js"),"utf8");
+new Function(source);
+const a=source.indexOf("function assistedContactUrl("),b=source.indexOf("function manualPacket(",a);
+assert(a>=0&&b>a);
+const f=new Function(source.slice(a,b)+";return assistedContactUrl;")();
+const body="Hola, ¿cómo estás? & gracias.";
+const email=f("email","info@instituto.org",body),wa=f("whatsapp","+54 9 2241 555555",body);
+const checks=[email.startsWith("mailto:"),email.startsWith("mailto:info@instituto.org?"),email.endsWith("&body="+encodeURIComponent(body)),email.includes("?subject="+encodeURIComponent("Consulta institucional REMAEP")),wa.startsWith("https://wa.me/"),wa.includes("/5492241555555?"),wa.endsWith("?text="+encodeURIComponent(body)),f("email","a@b.com\nBcc:x@y.com",body)===null,f("email","a@b.com?bcc=x@y.com",body)===null,f("email","a@b.com,other@b.com",body)===null,f("whatsapp","https://wa.me/123456789",body)===null,f("whatsapp","02241555555",body)===null,f("whatsapp","+123",body)===null,f("other","info@instituto.org",body)===null,f("email","info@instituto.org","")===null,f("email","info@instituto.org","a".repeat(2501))===null];
+checks.forEach((ok,i)=>assert(ok,"Check "+(i+1)));
+console.log(checks.length+" assisted channel checks passed");
