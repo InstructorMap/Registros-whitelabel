@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "approved": false,
+  "version": 2,
+  "approved": true,
   "style": "photorealistic-institutional",
   "brandNeutral": true,
   "format": "animated-webp",
@@ -22,5 +22,5 @@
     "agradecimiento"
   ],
   "staticFallback": "iris-avatar.webp",
-  "note": "Pending delivery and visual approval of all 15 neutral animations. Do not activate before verification."
+  "note": "IRIS 2.0: all 15 animated WebP states and static avatar verified in main; sampled visual review completed. Initial rollout for enabled tenants; minor edge artifact in pensando and interpolation quality pending refinement. Legacy REMAEP pack remains fallback if this manifest is unavailable or approval is withdrawn."
 }
