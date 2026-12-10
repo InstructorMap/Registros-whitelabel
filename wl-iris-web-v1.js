@@ -115,7 +115,7 @@ function classify(q){
   if(/descuento|promocion|oferta|bonific|beca/.test(q))return "promotions";
   if(/beneficio|ventaja|que.*(recibo|obtengo)|para que.*matricul/.test(q))return "benefits";
   if(/arancel|precio|cuanto.*(cuesta|sale|vale)|costo|\bpag[oa]\b|cuotas|valor/.test(q))return "fees";
-  if(/ya (tengo|tenemos|uso|usamos|utilizo|utilizamos).*(\bqr\b|plataforma|sistema|certificados digitales)|no (quiero|queremos) cambiar.*(sistema|plataforma)|conservar.*(marca|logo|identidad)/.test(q))return "institution-existing";
+  if(/ya (tengo|tenemos|tiene|tienen|uso|usamos|usa|usan|utilizo|utilizamos|utiliza|utilizan).*(\bqr\b|plataforma|sistema|certificados digitales)|no (quiero|queremos) cambiar.*(sistema|plataforma)|conservar.*(marca|logo|identidad)/.test(q))return "institution-existing";
   if(/verific|validar|comprobar.*(credencial|certific|matricula)/.test(q))return "verify";
   if(/contact|whatsapp|humano|persona|equipo|\basesor(?:a)?\b/.test(q))return "human";
   if(/instituto|academia|capacitador|convenio|egresados|certificados.*qr|plataforma|emitir.*certific|digitaliz.*certific|gestion.*certific|diplomas digitales|certificar.*alumnos/.test(q))return "institution";
