@@ -1660,16 +1660,15 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
                         <p class="text-slate-600">Consultá las opciones disponibles para conocer el estado de tu inscripción.</p>
                     </div>
                     <div class="bg-white rounded-2xl p-6 md:p-8 shadow-lg border border-slate-200">
-                        <div class="flex flex-col md:flex-row gap-4">
-                            <div class="flex-1">
-                                <label class="form-label" for="track-dni">Número de DNI</label>
-                                <input type="text" inputmode="numeric" autocomplete="off" id="track-dni" disabled aria-describedby="tracking-result" class="form-input font-mono text-lg text-center md:text-left" placeholder="Consulta aún no disponible">
+                        <form id="tracking-private-form" autocomplete="off" class="space-y-4" onsubmit="buscarTracking(event)">
+                            <div>
+                                <label class="form-label" for="track-code">Código privado de seguimiento</label>
+                                <input type="password" id="track-code" autocomplete="off" spellcheck="false" autocapitalize="none" required maxlength="64" pattern="[a-fA-F0-9]{64}" aria-describedby="tracking-note" class="form-input font-mono text-sm" placeholder="Pegá el código de tu comprobante">
+                                <p id="tracking-note" class="text-xs text-slate-500 mt-2">Disponible para inscripciones preautorizadas que recibieron un código de seguimiento. No hace falta iniciar sesión ni abrir el enlace.</p>
                             </div>
-                            <div class="flex items-end">
-                                <button type="button" disabled aria-describedby="tracking-result" id="btn-buscar-track" class="w-full md:w-auto bg-slate-200 text-slate-600 px-8 py-4 rounded-xl font-black uppercase text-sm cursor-not-allowed flex justify-center items-center"><i data-lucide="search" class="w-4 h-4 mr-2"></i> Consultar estado</button>
-                            </div>
-                        </div>
-                        <div id="tracking-result" role="status" class="mt-5 rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700">La consulta pública por DNI todavía no está habilitada. Para conocer el estado actual de tu trámite, contactá al registro mediante sus canales oficiales. Si ya recibiste un enlace privado de seguimiento preautorizado, podés seguir utilizándolo.</div>
+                            <button type="submit" id="btn-buscar-track" class="w-full md:w-auto bg-wlPrimary text-white px-8 py-4 rounded-xl font-black uppercase text-sm flex justify-center items-center"><i data-lucide="search" class="w-4 h-4 mr-2"></i> Consultar estado</button>
+                        </form>
+                        <div id="tracking-result" role="status" aria-live="polite" class="mt-5 rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700">Si tu inscripción es ordinaria o no tenés el código, consultá al registro por sus canales oficiales. La consulta exclusiva por DNI aún no está disponible.</div>
                     </div>
                 </div>
             </div>
@@ -3838,10 +3837,34 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
             }
         };
 
-        window.buscarTracking = async function() {
-            const result=document.getElementById('tracking-result');if(!result)return;
-            result.textContent='La consulta pública por DNI todavía no está habilitada. Contactá al registro para consultar tu trámite. Los enlaces privados preautorizados siguen disponibles.';
-            result.classList.remove('hidden');
+        // Read-only summary using the existing tenant-scoped, expiring bearer code.
+        function wlTrackingSummary(rows) {
+            if(!Array.isArray(rows)||!rows.length)return 'No hay trámites disponibles para este código. Consultá al registro.';
+            const labels={PENDIENTE:'Pendiente de revisión',EN_REVISION:'En revisión',EN_AUDITORIA:'En auditoría',APROBADO:'Aprobado',OBSERVADO:'Requiere contactar al registro'};
+            const totals=new Map();
+            for(const row of rows){
+                const key=String(row?.estado||'').trim().toUpperCase();
+                const label=Object.prototype.hasOwnProperty.call(labels,key)?labels[key]:'Consultar al registro';
+                totals.set(label,(totals.get(label)||0)+1);
+            }
+            return Array.from(totals,([label,count])=>label+' · '+count+(count===1?' trámite':' trámites')).join('\n');
+        }
+        window.buscarTracking = async function(event) {
+            event?.preventDefault();
+            const result=document.getElementById('tracking-result'),field=document.getElementById('track-code'),button=document.getElementById('btn-buscar-track');
+            if(!result||!field||!button||button.disabled)return;
+            const code=field.value.trim().toLowerCase(),tenant=window.currentTenantId;
+            field.value='';
+            if(!/^[a-f0-9]{64}$/.test(code)){result.textContent='Ingresá un código de seguimiento válido.';return;}
+            if(!tenant||!window.db){result.textContent='El servicio todavía no está disponible. Volvé a intentar.';return;}
+            button.disabled=true;result.textContent='Consultando estado…';result.style.whiteSpace='pre-line';
+            try{
+                const {data,error}=await window.db.rpc('wl_preautorizaciones_seguir',{p_tenant:tenant,p_codigo:code,p_op:'inspect',p_payload:{}});
+                if(tenant!==window.currentTenantId||!document.getElementById('seccion-tracking')?.classList.contains('active-section'))return;
+                result.textContent=error?'No se pudo consultar el estado. Verificá tu código o contactá al registro.':wlTrackingSummary(data?.cursos);
+            }catch{
+                if(tenant===window.currentTenantId)result.textContent='No se pudo consultar el estado. Intentá nuevamente o contactá al registro.';
+            }finally{button.disabled=false;}
         };
         window.subirCorreccion = function(){alert('Solicitá al registro el canal privado de corrección.');};
 
