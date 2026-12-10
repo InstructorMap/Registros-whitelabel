@@ -41,4 +41,15 @@ const portal=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
 if(portal.includes("La consulta pública por DNI todavía no está habilitada")){check("pending input disabled",/id="track-dni" disabled/.test(portal));check("pending button disabled",/disabled[^>]*id="btn-buscar-track"/.test(portal));}
 check("analytics bridge present",portal.includes('window.addEventListener("wl:iris-analytics"'));
 for(const [q,want] of [["hola iris","greeting"],["cuanto vale la matricula","fees"],["quiero hablar con un asesor","human"],["no puedo acceder a mi credencial","replacement"],["que debo presentar","requirements"]])check(q,api.resolveContext(q,api.freshSession())===want);
+
+// IRIS 7.3: context, commercial objections and speech.
+for(const [q,want] of [["cuanto cuesta renovar","renewal-fees"],["como pago","payment-methods"],["muy caro","price-objection"],["es presencial","modality"],["tengo una academia","institution"],["comprobar certificado","verify"]])check(q,api.resolveContext(q,api.freshSession())===want);
+const institutionalSession=api.advanceSession(api.freshSession(),"institution");
+for(const [q,want] of [["no me alcanza","institution-price-objection"],["que papeles","institution-requirements"],["como pago","payment-methods"]])check(q,api.resolveContext(q,institutionalSession)===want);
+const speech=new Function(extract("function preferredVoice(","const guidanceTargets=")+";return {preferredVoice,spokenText};")();
+check("Argentine feminine voice",speech.preferredVoice([{name:"Laura",lang:"es-ES"},{name:"Valentina",lang:"es-AR"}]).lang==="es-AR");
+check("Latin American feminine voice",speech.preferredVoice([{name:"Laura",lang:"es-ES"},{name:"Paulina",lang:"es-MX"}]).lang==="es-MX");
+check("no Spanish voice",speech.preferredVoice([{name:"English",lang:"en-US"}])===null);
+check("speak acronyms",speech.spokenText("A2 · DNI · QR · ARS")==="A 2 · D N I · cu erre · pesos argentinos");
+
 console.log(count+" regression checks passed");
