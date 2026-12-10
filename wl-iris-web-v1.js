@@ -1,10 +1,26 @@
 /* IRIS Web: consent-first, local guided commercial assistance for REMAEP. */
 (()=>{
 "use strict";
-const allowed=new Set(["remaep.com","www.remaep.com"]);
+const legacyHosts=new Set(["remaep.com","www.remaep.com"]);
 const assetBase=new URL(".",document.currentScript?.src||location.href);
 const visualStates=new Set(["bienvenida","reposo","escuchando","pensando","respondiendo","orientando","credencial","documentacion","invitando","celebrando","preocupacion","despedida"]);
-const asset=(state)=>new URL("iris-"+state+".webp",assetBase).href;
+const neutralStates=[...visualStates,"confirmacion","advertencia","agradecimiento"];
+let profile=null;
+function tenantProfile(slug,host,config){
+ const remaep=slug==="remaep"&&legacyHosts.has(host);
+ return {remaep,slug,name:remaep?"REMAEP":String(config?.nombre_institucion||"Registro").trim().slice(0,100),directory:remaep?"":"assets/iris/white-label/",ready:remaep};
+}
+const asset=(state)=>new URL((profile?.directory||"")+"iris-"+state+".webp",assetBase).href;
+async function approvedNeutralPack(){
+ try{
+  const url=new URL("assets/iris/white-label/manifest.json",assetBase);
+  if(url.origin!==location.origin)return false;
+  const response=await fetch(url,{cache:"no-cache",signal:AbortSignal.timeout(5000)});
+  if(!response.ok)return false;
+  const pack=await response.json();
+  return pack.approved===true&&pack.style==="photorealistic-institutional"&&pack.brandNeutral===true&&pack.format==="animated-webp"&&Array.isArray(pack.states)&&neutralStates.every(state=>pack.states.includes(state));
+ }catch{return false;}
+}
 const categories={a1:"A1",a2:"A2",a3:"A3",a4:"A4"};
 function categoryInfo(key){const v=window.__categoriasDescripciones?.[key.toUpperCase()];return typeof v==="string"&&v.trim()?v.trim().replace(/\\n/g,"\n"):null;}
 function categoryLabel(key){const h=categoryInfo(key)?.split("\n").map(x=>x.trim()).find(Boolean);return "Categoría "+key.toUpperCase()+(h?" · "+h.replace(/^CATEGOR[IÍ]A\s*A\.?[1-4]\s*[·:—-]?\s*/i,""):"");}
@@ -32,7 +48,7 @@ function knowledgeAnswer(key,session,doc=document){
  if(["fees","individual-fees"].includes(key)){
   const prices=publishedFees(doc),cat=session.category;
   const rows=cat?(prices[cat]?[[cat,prices[cat]]]:[]):Object.entries(prices);
-  return rows.length?"Aranceles publicados por REMAEP:\n"+rows.map(([k,v])=>k.toUpperCase()+": "+v).join("\n")+"\n\nSon valores de referencia del trámite ordinario. Confirmá el total aplicable en el formulario oficial; los convenios pueden tener condiciones particulares.":"No hay un arancel publicado y verificable para esta consulta en este momento. Consultá la sección oficial o al equipo.";
+  return rows.length?"Aranceles publicados por el registro:\n"+rows.map(([k,v])=>k.toUpperCase()+": "+v).join("\n")+"\n\nSon valores de referencia del trámite ordinario. Confirmá el total aplicable en el formulario oficial; los convenios pueden tener condiciones particulares.":"No hay un arancel publicado y verificable para esta consulta en este momento. Consultá la sección oficial o al equipo.";
  }
  if(key==="requirements"){
   const fields=publishedRequirements(doc);
@@ -194,15 +210,34 @@ function normalizeIrisSettings(raw){
  return {enabled:row.enabled!==false,proactive:row.proactive!==false,voice_available:row.voice_available!==false,greeting:typeof row.greeting==="string"?row.greeting.trim().slice(0,300):"",dwell_seconds:Number.isInteger(row.dwell_seconds)&&row.dwell_seconds>=8&&row.dwell_seconds<=60?row.dwell_seconds:12,max_suggestions:Number.isInteger(row.max_suggestions)&&row.max_suggestions>=0&&row.max_suggestions<=3?row.max_suggestions:3};
 }
 let mounted=false,mounting=false;
-function eligible(){return allowed.has(location.hostname)&&window.tenantSlugActivo==="remaep"&&!!window.tenantConfigGlobal&&typeof window.switchSection==="function";}
+function eligible(){return !!window.tenantConfigGlobal&&!!window.currentTenantId&&typeof window.switchSection==="function"&&(!profile||profile.slug===window.tenantSlugActivo)&&(!legacyHosts.has(location.hostname)||window.tenantSlugActivo==="remaep");}
 function special(){const p=new URLSearchParams(location.search);return ["inscripcion","preautorizadas","promo_hash","mat"].some(k=>p.has(k))||!!location.hash;}
 function element(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt)x.textContent=txt;return x;}
 async function init(){
  if(mounted||mounting||!eligible()||!window.currentTenantId||!window.db)return;mounting=true;
- let settings;
+ let settings,dataRowPresent=false;
  const tenant=window.currentTenantId;
- try{const {data,error}=await window.db.from("wl_iris_settings").select("enabled,proactive,voice_available,greeting,dwell_seconds,max_suggestions").eq("tenant_id",tenant).maybeSingle();if(error){mounting=false;return;}settings=normalizeIrisSettings(data);}catch{mounting=false;return;}
- mounting=false;if(!eligible()||tenant!==window.currentTenantId||!settings.enabled)return;mounted=true;
+ try{const {data,error}=await window.db.from("wl_iris_settings").select("enabled,proactive,voice_available,greeting,dwell_seconds,max_suggestions").eq("tenant_id",tenant).maybeSingle();if(error){mounting=false;return;}dataRowPresent=!!data;settings=normalizeIrisSettings(data);}catch{mounting=false;return;}
+ mounting=false;if(!eligible()||tenant!==window.currentTenantId||!settings.enabled)return;
+ const candidate=tenantProfile(window.tenantSlugActivo,location.hostname,window.tenantConfigGlobal);
+ if(!candidate.remaep){
+  if(!dataRowPresent)return;
+  mounting=true;candidate.ready=await approvedNeutralPack();mounting=false;
+  if(!candidate.ready||tenant!==window.currentTenantId||!eligible())return;
+ }
+ profile=candidate;mounted=true;
+ if(!profile.remaep){
+  answers.home={text:"¡Hola! Soy IRIS, asistente de orientación de "+profile.name+". ¿En qué puedo ayudarte?",choices:[["individual","Consultar categorías"],["fees","Consultar aranceles"],["requirements","Documentación requerida"],["verify","Verificar credencial"],["tracking","Seguir mi trámite"],["human","Contactar al equipo"]]};
+  answers.institution={text:"Consultá al equipo del registro para conocer los servicios institucionales disponibles.",choices:[["human","Contactar al equipo"]]};
+  answers.instructor=answers.institution;
+  answers["institution-fees"]=answers.institution;
+  answers["institution-requirements"]=answers.institution;
+  answers.benefits={text:"Consultá las condiciones y los servicios publicados por tu registro.",choices:[["human","Contactar al equipo"],["institutional-route","Información institucional"]]};
+  answers.legal={text:"Consultá el alcance de la credencial y las condiciones institucionales publicadas. Una credencial no sustituye una habilitación exigida por la autoridad competente.",choices:[["institutional-route","Información institucional"],["human","Contactar al equipo"]]};
+  answers.tracking={text:"Consultá el seguimiento oficial de tu registro. IRIS no solicita DNI ni muestra expedientes en este chat.",choices:[["tracking-route","Ir a seguimiento"],["human","Pedir ayuda"]]};
+  answers.human={text:"Elegí un canal oficial disponible. Vos decidís si enviás el mensaje.",choices:[["whatsapp","Abrir WhatsApp"]]};
+  answers.farewell={...answers.farewell,text:"¡Gracias por visitar el registro! Estoy disponible si necesitás orientación."};
+ }
  if(settings.greeting)answers.home={...answers.home,text:settings.greeting};
  const style=element("style");style.textContent=`
  #wl-iris-launch{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:1100;display:flex;align-items:center;gap:9px;min-height:54px;max-width:calc(100vw - 24px);border:1px solid #caa34f;background:linear-gradient(145deg,#12264c,#06142d);color:#fff;border-radius:30px;padding:4px 13px 4px 4px;font:700 14px system-ui;box-shadow:0 8px 24px #0004;cursor:pointer}
@@ -264,7 +299,7 @@ async function init(){
  const avatar=element("img","iris-avatar");avatar.alt="";avatar.src=asset("avatar");avatar.onerror=()=>{avatar.hidden=true;};const launchLabel=element("span","iris-launch-label"),launchHint=element("small",null,"Asistente virtual");launchLabel.append(element("span",null,"Consultá a IRIS"),launchHint);launch.append(avatar,launchLabel);
  const dialog=element("dialog");dialog.id="wl-iris-dialog";dialog.setAttribute("aria-labelledby","wl-iris-title");
  if(typeof dialog.showModal!=="function")return;
- const head=element("header","iris-head"),brand=element("div"),title=element("strong",null,"IRIS · REMAEP");title.id="wl-iris-title";
+ const head=element("header","iris-head"),brand=element("div"),title=element("strong",null,"IRIS · "+profile.name);title.id="wl-iris-title";
  const logo=element("img","iris-logo");logo.alt="";logo.hidden=true;const source=window.tenantConfigGlobal.logo_url;
  if(typeof source==="string"){try{const u=new URL(source,location.href);if(u.protocol==="https:"){logo.src=u.href;logo.hidden=false;logo.onerror=()=>logo.hidden=true;}}catch{}}
  brand.append(title,element("small",null,"Orientación automatizada"));
@@ -353,10 +388,11 @@ async function init(){
  function orientation(key){const u=new URL("/interes-remaep.html",location.origin);if(categories[key])u.searchParams.set("campaign",key);u.hash="intake";return u.href;}
  // Only coarse allowlisted events, no text, contact details or identifiers.
  const handoffs={enroll:0,institution:0};
- function signal(target){if(eligible()&&!special())window.dispatchEvent(new CustomEvent("wl:iris-analytics",{detail:{target}}));}
+ function signal(target){if(profile.remaep&&eligible()&&!special())window.dispatchEvent(new CustomEvent("wl:iris-analytics",{detail:{target}}));}
  function recordHandoff(kind){handoffs[kind]=Date.now();signal("handoff-"+kind);}
  function recentHandoff(kind){const time=handoffs[kind];handoffs[kind]=0;return time>0&&Date.now()-time<1800000;}
  function action(key){
+  if(!profile.remaep&&["institution-form","institution-program"].includes(key)){render("human");return;}
   if(key==="categories-route"){navigate("seccion-categorias");return;}
   if(key==="institutional-route"){navigate("seccion-institucional");return;}
   if(key==="tracking-route"){navigate("seccion-tracking");return;}
@@ -387,10 +423,11 @@ async function init(){
   setVisual(state,4200);if(dialog.open)speakResponse(reply.textContent,state);
   for(const [id,originalLabel] of item.choices){
    const label=categories[id]?categoryLabel(id):originalLabel;
+   if(!profile.remaep&&(id==="orientation"||id.startsWith("orientation-")||["institution-form","institution-program"].includes(id))){const contact=element("button","iris-choice","Consultar al equipo del registro");contact.type="button";contact.addEventListener("click",()=>render("human"));if(!options.querySelector("[data-iris-contact]")){contact.dataset.irisContact="1";options.append(contact);}continue;}
    let b;
    if(id==="orientation"||id.startsWith("orientation-")||id==="whatsapp"){
     b=element("a","iris-choice",label);
-    if(id==="whatsapp"){const msg=context==="institucional"?"Hola, consulté a IRIS en REMAEP y quisiera información sobre el programa para capacitadores.":"Hola, consulté a IRIS en REMAEP y quisiera orientación"+(currentCategory?" sobre la categoría "+currentCategory.toUpperCase():"")+".";
+    if(id==="whatsapp"){const msg=context==="institucional"?"Hola, consulté a IRIS en "+profile.name+" y quisiera información institucional.":"Hola, consulté a IRIS en "+profile.name+" y quisiera orientación"+(currentCategory?" sobre la categoría "+currentCategory.toUpperCase():"")+".";
      const configured=contactHref("float-wpp");let contact=null;try{if(configured&&configured!=="#"){const u=new URL(configured,location.href);if(u.protocol==="https:"&&["wa.me","api.whatsapp.com","web.whatsapp.com"].includes(u.hostname)){u.searchParams.set("text",msg);contact=u.href;}}}catch{}
      if(!contact)continue;else{b.href=contact;b.target="_blank";b.rel="noopener noreferrer";}
     }else b.href=orientation(id.startsWith("orientation-")?id.slice(12):currentCategory);
@@ -488,7 +525,7 @@ async function init(){
   clearFeedback();
   const box=element("div","iris-event-feedback");box.id="wl-iris-feedback";box.dataset.section=sectionId;box.setAttribute("role","status");
   const image=element("img");image.alt="";image.src=asset(motion.matches?"avatar":state);image.onerror=()=>{if(image.src!==asset("avatar"))image.src=asset("avatar");else image.hidden=true;};
-  const content=element("div");content.append(element("strong",null,"IRIS · REMAEP"),element("p",null,message));
+  const content=element("div");content.append(element("strong",null,"IRIS · "+profile.name),element("p",null,message));
   const dismiss=element("button",null,"×");dismiss.type="button";dismiss.setAttribute("aria-label","Cerrar aviso de IRIS");dismiss.addEventListener("click",clearFeedback);
   box.append(image,content,dismiss);document.body.append(box);feedbackTimer=setTimeout(clearFeedback,12000);
  }
