@@ -38,4 +38,5 @@ check("manifest compatible when approved",visual.validNeutralManifest({...offici
 const portal=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
 if(portal.includes("La consulta pública por DNI todavía no está habilitada")){check("pending input disabled",/id="track-dni" disabled/.test(portal));check("pending button disabled",/disabled[^>]*id="btn-buscar-track"/.test(portal));}
 check("analytics bridge present",portal.includes('window.addEventListener("wl:iris-analytics"'));
+for(const [q,want] of [["hola iris","greeting"],["cuanto vale la matricula","fees"],["quiero hablar con un asesor","human"],["no puedo acceder a mi credencial","replacement"],["que debo presentar","requirements"]])check(q,api.resolveContext(q,api.freshSession())===want);
 console.log(count+" regression checks passed");
