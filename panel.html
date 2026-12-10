@@ -477,6 +477,16 @@
 
             <!-- CRM SOLICITUDES -->
             <div id="view-solicitudes" class="tab-content space-y-6">
+                <section id="wl-tracking-admin" hidden class="glass-card p-6 space-y-4">
+                    <h3 class="font-bold text-lg text-white">Autorizaciones de seguimiento por DNI</h3>
+                    <p class="text-sm text-slate-300">Solo directores y superadministradores de este registro. Verificá la identidad y la aceptación individual antes de confirmar una autorización. No se publica el expediente ni se autorizan solicitudes en bloque.</p>
+                    <form id="wl-tracking-admin-form" class="flex flex-wrap gap-3 items-end" autocomplete="off">
+                        <div><label for="wl-tracking-admin-dni">DNI exacto</label><input id="wl-tracking-admin-dni" type="text" inputmode="numeric" pattern="[0-9]{7,8}" maxlength="8" required autocomplete="off"></div>
+                        <button type="submit" id="wl-tracking-admin-search" class="px-4 py-2 border border-slate-500 rounded-lg text-white">Buscar</button>
+                    </form>
+                    <p id="wl-tracking-admin-status" role="status" aria-live="polite" class="text-sm text-slate-300"></p>
+                    <div id="wl-tracking-admin-results" class="space-y-3"></div>
+                </section>
                 <div class="glass-card p-6">
                     <div class="flex justify-between items-center mb-4"><h3 class="font-bold text-lg text-white">Bandeja de Adhesiones</h3><button onclick="cargarSolicitudes()" class="text-slate-400 hover:text-white"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button></div>
                     <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th class="p-3">Solicitante</th><th class="p-3">Categoría</th><th class="p-3">Documentos</th><th class="p-3 text-right">Acciones</th></tr></thead><tbody id="crm-body"></tbody></table></div>
@@ -1621,7 +1631,7 @@
             if(id === 'dashboard') actualizarDashboard();
             if(id === 'arm') void wlArm.load();
             if(id === 'marketing') {void wlEng.load();void wlMarket.load();}
-            if(id === 'solicitudes') cargarSolicitudes();
+            if(id === 'solicitudes') { wlTrackingAdmin.open(); cargarSolicitudes(); } else wlTrackingAdmin.reset();
             if(id === 'preautorizaciones') preaut.load();
             if(id === 'crm-institutos') wlCrm.load();
             if(id === 'auditoria') cargarAuditoria();
@@ -1811,6 +1821,61 @@
         // ==========================================
         // 6. CRM TRÁMITES Y DOSSIER
         // ==========================================
+        const wlTrackingAdmin=(()=>{
+            const el=id=>document.getElementById(id);
+            const labels={none:'Sin aceptación registrada',pending:'Pendiente de verificar identidad',verified:'Autorización verificada',revoked:'Autorización revocada'};
+            let seq=0, busy=false;
+            const allowed=()=>!!adminUser?.activo&&['director','superadmin'].includes(adminUser.rol)&&!!window.currentTenantId&&window.tenantConfigGlobal?.id===window.currentTenantId;
+            function reset(){seq++;busy=false;el('wl-tracking-admin').hidden=true;el('wl-tracking-admin-dni').value='';el('wl-tracking-admin-search').disabled=false;el('wl-tracking-admin-results').replaceChildren();el('wl-tracking-admin-status').textContent='';}
+            function open(){reset();if(allowed())el('wl-tracking-admin').hidden=false;}
+            function node(tag,value,cls){const e=document.createElement(tag);if(value)e.textContent=value;if(cls)e.className=cls;return e;}
+            function active(t,n){return allowed()&&t===window.currentTenantId&&n===seq&&!el('wl-tracking-admin').hidden;}
+            function date(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString('es-AR');}
+            async function search(event){event?.preventDefault();if(!allowed()||busy)return;
+                const t=window.currentTenantId,dni=el('wl-tracking-admin-dni').value.trim(),n=++seq;
+                if(!/^[0-9]{7,8}$/.test(dni)){el('wl-tracking-admin-status').textContent='Ingresá un DNI válido.';return;}
+                busy=true;el('wl-tracking-admin-search').disabled=true;el('wl-tracking-admin-results').replaceChildren();el('wl-tracking-admin-status').textContent='Consultando…';
+                try{
+                    const {data,error}=await window.db.rpc('wl_tracking_admin',{p_tenant:t,p_op:'list',p_dni:dni});
+                    if(!active(t,n))return;if(error)throw error;
+                    const rows=Array.isArray(data)?data:[];
+                    el('wl-tracking-admin-status').textContent=rows.length?rows.length+' expediente(s) encontrado(s).':'No hay expedientes disponibles para esta consulta.';
+                    for(const row of rows){
+                        const box=node('div','','border border-slate-600 rounded-xl p-4 space-y-2');
+                        box.append(node('p','Expediente '+String(row.id).slice(0,8)+' · '+String(row.estado||'—'),'font-bold text-white'),node('p',labels[row.consent_status]||'Estado no disponible','text-sm text-slate-300'),node('p','Recepción: '+date(row.created_at)+' · Aceptación: '+date(row.requested_at),'text-xs text-slate-400'));
+                        if(row.consented_at)box.append(node('p','Aceptación verificada: '+date(row.consented_at),'text-xs text-slate-300'));
+                        if(row.revoked_at)box.append(node('p','Revocada: '+date(row.revoked_at),'text-xs text-slate-300'));
+                        if(row.consent_status==='pending'){
+                            const check=node('input');check.type='checkbox';check.className='mr-2';
+                            const label=node('label');label.append(check,document.createTextNode('Verifiqué la identidad y la aceptación individual del titular.'));
+                            const evidence=node('input');evidence.type='text';evidence.maxLength=200;evidence.placeholder='Referencia interna de la verificación';evidence.setAttribute('aria-label','Referencia interna de la verificación');evidence.autocomplete='off';
+                            const verify=node('button','Confirmar autorización','bg-emerald-700 px-3 py-2 rounded text-white text-sm');verify.type='button';verify.disabled=true;
+                            const validate=()=>{verify.disabled=!check.checked||evidence.value.trim().length<8;};check.onchange=validate;evidence.oninput=validate;
+                            verify.onclick=()=>{if(check.checked&&evidence.value.trim().length>=8)void mutate(t,n,row.id,'verify',evidence.value.trim());};
+                            box.append(label,evidence,verify);
+                        }
+                        if(['pending','verified'].includes(row.consent_status)){
+                            const revoke=node('button','Revocar autorización','border border-red-400 text-red-300 rounded px-3 py-2 text-sm');revoke.type='button';revoke.onclick=()=>{if(confirm('¿Revocar esta autorización individual de seguimiento?'))void mutate(t,n,row.id,'revoke',null);};box.append(revoke);
+                        }
+                        el('wl-tracking-admin-results').append(box);
+                    }
+                }catch{if(active(t,n))el('wl-tracking-admin-status').textContent='No se pudo consultar. Revisá los permisos del registro.';}
+                finally{if(active(t,n)){busy=false;el('wl-tracking-admin-search').disabled=false;}}
+            }
+            async function mutate(t,n,id,op,evidence){
+                if(!active(t,n)||busy)return;busy=true;el('wl-tracking-admin-search').disabled=true;
+                const buttons=[...el('wl-tracking-admin-results').querySelectorAll('button')];const old=buttons.map(x=>x.disabled);buttons.forEach(x=>x.disabled=true);
+                try{
+                    const {data,error}=await window.db.rpc('wl_tracking_admin',{p_tenant:t,p_op:op,p_solicitud:id,p_evidence:evidence});
+                    if(!active(t,n))return;if(error||data?.ok!==true)throw Error('not_saved');
+                    busy=false;await search();
+                }catch{if(active(t,n)){el('wl-tracking-admin-status').textContent='No se pudo guardar la decisión. Verificá la aceptación y tus permisos.';buttons.forEach((x,i)=>x.disabled=old[i]);}}
+                finally{if(active(t,n)){busy=false;el('wl-tracking-admin-search').disabled=false;}}
+            }
+            el('wl-tracking-admin-form').addEventListener('submit',search);
+            return {open,reset};
+        })();
+
         async function cargarSolicitudes() {
             const tbody = document.getElementById('crm-body');
             tbody.innerHTML = '<tr><td colspan="4" class="p-3 text-center">Cargando...</td></tr>';
