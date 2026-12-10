@@ -63,7 +63,9 @@ Deno.serve(async(req:Request)=>{
   const result=await Promise.all(rows.map(async(row:any)=>{
     let diplomas=row.diplomas_urls;if(typeof diplomas==="string"){try{diplomas=JSON.parse(diplomas);}catch{diplomas=[];}}if(!Array.isArray(diplomas))diplomas=[];
     const documents=await Promise.all(diplomas.map(sign));
-    return {...row,foto_perfil_url:await sign(row.foto_perfil_url),diploma_url:documents.find(Boolean)||await sign(row.diploma_url),diplomas_urls:documents.filter(Boolean),dni_frente_url:null,dni_dorso_url:null};
+    const approvedPrefix=url+"/storage/v1/object/public/renmcycf-media/legajo/"+tenant+"/";
+    const approvedPhoto=typeof row.foto_perfil_url==="string"&&row.foto_perfil_url.startsWith(approvedPrefix)&&/^[0-9a-f-]{36}\.jpg$/.test(row.foto_perfil_url.slice(approvedPrefix.length))?row.foto_perfil_url:null;
+    return {...row,foto_perfil_url:approvedPhoto||await sign(row.foto_perfil_url),diploma_url:documents.find(Boolean)||await sign(row.diploma_url),diplomas_urls:documents.filter(Boolean),dni_frente_url:null,dni_dorso_url:null};
   }));
   return respond({carnets:result});
  }catch{return respond({error:"No se pudo abrir el legajo privado"},503);}
