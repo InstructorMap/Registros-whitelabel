@@ -3340,9 +3340,9 @@
         }
 
         const wlIrisAdmin=(()=>{
-          let seq=0,loadedTenant=null;const el=id=>document.getElementById(id);
-          const allowed=()=>!!adminUser?.activo&&["superadmin","director"].includes(adminUser.rol)&&window.tenantSlugActivo==="remaep"&&!!window.currentTenantId;
-          const reset=()=>{seq++;loadedTenant=null;el("wl-iris-admin").hidden=true;el("iris-save").disabled=true;el("iris-metrics").replaceChildren();el("iris-review").replaceChildren();el("iris-save-status").textContent="";};
+          let seq=0,loadedTenant=null,packReady=false;const el=id=>document.getElementById(id);
+          const allowed=()=>!!adminUser?.activo&&["superadmin","director"].includes(adminUser.rol)&&!!window.currentTenantId&&window.tenantConfigGlobal?.id===window.currentTenantId;
+          const reset=()=>{seq++;loadedTenant=null;packReady=false;el("wl-iris-admin").hidden=true;el("iris-save").disabled=true;el("iris-metrics").replaceChildren();el("iris-review").replaceChildren();el("iris-save-status").textContent="";};
           function proposals(c){
             if((c.open||0)<10)return ["Muestra insuficiente: reunir al menos 10 sesiones con apertura antes de evaluar el rendimiento."];
             const p=[];
@@ -3359,18 +3359,23 @@
             }
             const review=el("iris-review");review.replaceChildren();for(const p of proposals(c)){const line=document.createElement("p");line.textContent=p;review.append(line);}
           }
+          async function checkPack(){
+            if(window.tenantSlugActivo==="remaep")return true;
+            try{const r=await fetch(new URL("assets/iris/white-label/manifest.json",location.href),{cache:"no-cache",signal:AbortSignal.timeout(5000)});if(!r.ok)return false;const m=await r.json();const states=["bienvenida","reposo","escuchando","pensando","respondiendo","orientando","credencial","documentacion","invitando","celebrando","preocupacion","despedida","confirmacion","advertencia","agradecimiento"];return m.approved===true&&m.style==="photorealistic-institutional"&&m.brandNeutral===true&&m.format==="animated-webp"&&m.staticFallback==="iris-avatar.webp"&&Array.isArray(m.states)&&m.states.length===states.length&&states.every(v=>m.states.includes(v));}catch{return false;}
+          }
           async function load(){
             reset();if(!allowed())return;const n=seq,t=window.currentTenantId;const valid=()=>n===seq&&allowed()&&t===window.currentTenantId;
             el("wl-iris-admin").hidden=false;el("iris-save-status").textContent="Cargando configuración…";
             try{const {data,error}=await window.db.from("wl_iris_settings").select("enabled,proactive,voice_available,greeting,dwell_seconds,max_suggestions").eq("tenant_id",t).maybeSingle();if(!valid())return;if(error)throw error;
-              const v=data||{};el("iris-enabled").checked=v.enabled!==false;el("iris-proactive").checked=v.proactive!==false;el("iris-voice").checked=v.voice_available!==false;el("iris-greeting").value=v.greeting||"";el("iris-dwell").value=v.dwell_seconds??12;el("iris-max").value=v.max_suggestions??3;loadedTenant=t;el("iris-save").disabled=false;el("iris-save-status").textContent="Configuración lista.";
+              const v=data||{};const ready=await checkPack();if(!valid())return;packReady=ready;el("iris-enabled").checked=ready&&(data?v.enabled===true:window.tenantSlugActivo==="remaep");el("iris-enabled").disabled=!ready;el("iris-proactive").checked=v.proactive!==false;el("iris-voice").checked=v.voice_available!==false;el("iris-greeting").value=v.greeting||"";el("iris-dwell").value=v.dwell_seconds??12;el("iris-max").value=v.max_suggestions??3;loadedTenant=t;el("iris-save").disabled=false;el("iris-save-status").textContent=packReady?"Configuración lista.":"Paquete visual White Label pendiente de aprobación. Podés preparar la configuración; IRIS permanecerá desactivada.";
             }catch{if(valid())el("iris-save-status").textContent="No se pudo cargar la configuración. No se publicarán cambios.";}
+            if(window.tenantSlugActivo!=="remaep"){el("iris-review").textContent="Las métricas comerciales de IRIS todavía no están conectadas a este registro. No se muestran datos de REMAEP.";return;}
             try{const {data,error}=await window.db.rpc("wl_engagement_report",{p_tenant:t,p_days:7,p_device:"all"});if(!valid())return;if(error||data?.state!=="ready")throw Error("unavailable");renderMetrics(data);}catch{if(valid())el("iris-review").textContent="No se pudieron consultar las métricas. No se generan propuestas sin datos.";}
           }
           async function save(e){
             e.preventDefault();if(!allowed()||loadedTenant!==window.currentTenantId||!e.target.reportValidity())return;
             const t=loadedTenant,n=seq,button=el("iris-save");button.disabled=true;
-            const payload={tenant_id:t,enabled:el("iris-enabled").checked,proactive:el("iris-proactive").checked,voice_available:el("iris-voice").checked,greeting:el("iris-greeting").value.trim(),dwell_seconds:Number(el("iris-dwell").value),max_suggestions:Number(el("iris-max").value)};
+            const payload={tenant_id:t,enabled:packReady&&el("iris-enabled").checked,proactive:el("iris-proactive").checked,voice_available:el("iris-voice").checked,greeting:el("iris-greeting").value.trim(),dwell_seconds:Number(el("iris-dwell").value),max_suggestions:Number(el("iris-max").value)};
             el("iris-save-status").textContent="Publicando…";
             try{const {error}=await window.db.from("wl_iris_settings").upsert(payload,{onConflict:"tenant_id"});if(error)throw error;if(n===seq&&allowed()&&t===window.currentTenantId)el("iris-save-status").textContent="Configuración publicada. Se aplica al volver a cargar la web pública.";}
             catch{if(n===seq&&t===window.currentTenantId)el("iris-save-status").textContent="No se pudo publicar. Revisá tus permisos.";}
