@@ -1974,6 +1974,13 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
                                         <span class="text-xs font-bold text-red-800 leading-relaxed">DECLARACIÓN JURADA: Declaro bajo juramento que los datos ingresados y la documentación adjunta son copias fieles de sus originales. Comprendo que la falsificación constituye un delito penal conforme a los Arts. 292 y 296 del Código Penal Argentino.</span>
                                     </label>
                                 </div>
+                                <div class="bg-slate-50 border border-slate-200 p-5 rounded-xl mt-4">
+                                    <p class="text-sm font-bold text-slate-800 mb-2">Seguimiento de mi trámite (opcional)</p>
+                                    <label class="flex items-start gap-3 cursor-pointer">
+                                        <input type="checkbox" id="ins-tracking-consent" autocomplete="off" class="mt-1 w-5 h-5 rounded border-slate-300 cursor-pointer">
+                                        <span class="text-sm text-slate-700 leading-relaxed">Autorizo que el estado general de mi trámite pueda consultarse mediante mi DNI una vez verificada mi identidad. Cualquier persona que conozca mi DNI podrá consultar ese estado, pero no mis documentos, datos de contacto ni observaciones. Puedo revocar esta autorización contactando al registro. No es obligatorio para matricularme. La consulta por DNI todavía no está habilitada.</span>
+                                    </label>
+                                </div>
                                 <div id="wl-preaut-upload-progress" hidden class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-slate-800" aria-live="polite">
                                     <p id="wl-preaut-upload-message" class="font-bold text-sm"></p>
                                     <progress id="wl-preaut-upload-bar" class="w-full h-3" value="0" max="1"></progress>
@@ -2264,6 +2271,7 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
                     const [foto,frente,dorso,...docs]=paths;
                     const value=id=>el(id).value.trim();
                     const payload={nombres:value('ins-nombres'),apellidos:value('ins-apellidos'),email:value('ins-email'),telefono:value('ins-tel'),provincia_laboral:value('ins-prov'),grupo_sanguineo:value('ins-grupo-sanguineo'),como_nos_conocio:value('ins-como-nos-conocio'),entidad_referente:value('ins-entidad-referente'),figurar_directorio:el('ins-directorio').checked,terminos_aceptados:el('ins-ddjj').checked,foto,frente,dorso,diplomas:docs};
+                    if(el('ins-tracking-consent')?.checked)payload.tracking_consent_version='tracking-dni-v1';
                     if(generalMode)payload.cantidad_confirmada=cantidad();
                     stage='Registro del expediente';progress(stage,done,total,'Confirmando el trámite con el registro.');
                     const result=await rpc('submit',payload);
@@ -3627,6 +3635,9 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
 
             const btn = document.getElementById('btn-submit-tramite');
             const originalHTML = btn.innerHTML;
+            const trackingConsentField=document.getElementById('ins-tracking-consent');
+            const trackingConsentVersion=trackingConsentField?.checked?'tracking-dni-v1':null;
+            if(trackingConsentField)trackingConsentField.disabled=true;
             btn.disabled = true;
             btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Enviando...';
             lucide.createIcons();
@@ -3662,6 +3673,7 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
 
                 const payload = {
                     tenant_id: window.currentTenantId,
+                    wl_tracking_consent_input: trackingConsentVersion,
                     nombres: document.getElementById('ins-nombres').value.trim().toUpperCase(),
                     apellidos: document.getElementById('ins-apellidos').value.trim().toUpperCase(),
                     dni: dni,
@@ -3702,6 +3714,7 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
                 setTimeout(() => {
                     alert('¡Expediente enviado con éxito!\n\nConsultá las opciones vigentes en la sección "Seguir Trámite".');
                     document.getElementById('form-inscripcion').reset();
+                    if(trackingConsentField)trackingConsentField.disabled=false;
                     document.getElementById('contador-archivos').innerText = `0/${MAX_DIPLOMAS_INDEX}`;
                     document.getElementById('contador-archivos').classList.remove('bg-emerald-600');
                     document.getElementById('contador-archivos').classList.add('bg-wlPrimary');
@@ -3714,6 +3727,7 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
                 }, 1200);
 
             } catch (err) {
+                if(trackingConsentField)trackingConsentField.disabled=false;
                 console.error(err);
                 window.dispatchEvent(new Event('wl-enrollment-error'));
                 alert('Hubo un error al enviar el expediente: ' + (err.message || 'Intente nuevamente.'));
