@@ -73,4 +73,11 @@ const feeFixture={querySelectorAll:q=>q.includes("price-card")?[card("Categoría
 const quote=kb.knowledgeAnswer("fees",compared,feeFixture);
 check("comparison only requested published fees",quote.includes("A2: $8.000")&&quote.includes("A3: $6.000")&&!quote.includes("A1:"));
 
+
+// IRIS 8.6 release cases: natural third-person requests and multi-turn comparison.
+check("existing institute QR in third person",api.resolveContext("mi instituto ya tiene certificados con qr",api.freshSession())==="institution-existing");
+const compareSession=api.advanceSession(api.prepareContext("que diferencia hay entre a1 y a2",api.freshSession(),"compare-categories"),"compare-categories");
+check("followup plural fees",api.resolveContext("y cuanto cuestan",compareSession)==="fees");
+check("followup preserves requested categories",api.prepareContext("y cuanto cuestan",compareSession,"fees").compareCategories.join(",")==="a1,a2");
+
 console.log(count+" regression checks passed");
