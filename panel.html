@@ -503,6 +503,11 @@
 
             <!-- PADRÓN OFICIAL -->
             <div id="view-padron" class="tab-content space-y-6">
+                <section class="glass-card p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-3"><h3 class="font-bold text-white">Cambios solicitados desde Mi Legajo</h3><button type="button" onclick="cargarCambiosLegajo()" class="text-slate-300 hover:text-white">Actualizar</button></div>
+                    <p class="text-xs text-slate-400">Verificá la identidad del titular antes de aprobar una foto o datos personales. Las solicitudes por DNI no acreditan titularidad.</p>
+                    <div id="wl-legajo-cambios-list" class="space-y-2 text-sm"></div>
+                </section>
                 <div class="flex justify-between items-center bg-black/20 p-4 rounded-xl border border-white/5">
                     <div class="relative w-full max-w-md"><i data-lucide="search" class="absolute left-3 top-2.5 w-4 h-4 text-slate-400"></i><input type="text" id="search-padron" placeholder="Buscar por DNI o Nombre..." class="w-full pl-9 bg-black/50" onkeyup="if(event.key==='Enter')buscarPadron()"></div>
                     <button onclick="descargarReporteExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-lg flex items-center gap-2 ml-4"><i data-lucide="download" class="w-4 h-4"></i> EXCEL</button>
@@ -2699,7 +2704,56 @@
         // ==========================================
         // 7. PADRÓN GLOBAL Y EDICIÓN COMPLETA
         // ==========================================
+        let wlCambiosLegajoBusy=false;
+        async function cargarCambiosLegajo(){
+            const root=document.getElementById('wl-legajo-cambios-list');if(!root||wlCambiosLegajoBusy)return;
+            const tenant=window.currentTenantId;root.textContent='Cargando solicitudes...';
+            try{
+                const {data,error}=await window.db.from('wl_legajo_cambios').select('id,dni,tipo,creado').eq('tenant_id',tenant).eq('estado','PENDIENTE').order('creado',{ascending:true}).limit(100);
+                if(error)throw error;if(tenant!==window.currentTenantId)return;
+                root.replaceChildren();
+                if(!data?.length){root.textContent='No hay cambios pendientes.';return;}
+                for(const r of data){
+                    const card=document.createElement('div');card.className='border border-white/10 rounded-lg p-3 space-y-2';
+                    const title=document.createElement('p');title.className='font-semibold text-white';title.textContent=(r.tipo==='photo'?'Fotografía':'Datos de contacto')+' · DNI '+r.dni;card.append(title);
+                    const date=document.createElement('p');date.className='text-xs text-slate-400';date.textContent=new Date(r.creado).toLocaleString('es-AR');card.append(date);
+                    const detail=document.createElement('div');detail.className='space-y-2';card.append(detail);
+                    const review=document.createElement('button');review.type='button';review.className='bg-slate-700 px-3 py-2 rounded text-white';review.textContent='Revisar solicitud';card.append(review);
+                    review.onclick=async()=>{
+                        review.disabled=true;detail.textContent='Cargando...';
+                        try{
+                            const {data:item,error:e}=await window.db.from('wl_legajo_cambios').select('foto,perfil').eq('id',r.id).eq('tenant_id',tenant).eq('estado','PENDIENTE').single();if(e)throw e;
+                            const {data:pad,error:pe}=await window.db.from('renmcycf_padron').select('nombres,apellidos,telefono,email,provincia_laboral').eq('tenant_id',tenant).eq('dni',r.dni).is('deleted_at',null).limit(10);if(pe)throw pe;
+                            if(tenant!==window.currentTenantId)throw Error('El registro cambió.');
+                            detail.replaceChildren();
+                            const names=document.createElement('p');names.textContent='Padrón: '+(pad||[]).map(p=>p.nombres+' '+p.apellidos).filter((v,i,a)=>a.indexOf(v)===i).join(' / ');detail.append(names);
+                            const contact=document.createElement('p');contact.className='text-xs text-slate-300';contact.textContent='Contacto registrado: '+(pad||[]).map(p=>[p.telefono,p.email,p.provincia_laboral].filter(Boolean).join(' · ')).filter((v,i,a)=>v&&a.indexOf(v)===i).join(' / ');detail.append(contact);
+                            if(r.tipo==='photo'){
+                                if(typeof item.foto!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.foto))throw Error('Foto inválida.');
+                                const img=document.createElement('img');img.src=item.foto;img.alt='Fotografía solicitada';img.className='max-w-[180px] rounded-lg object-contain';detail.append(img);
+                            }else{
+                                for(const [k,v] of Object.entries(item.perfil||{})){const p=document.createElement('p');p.className='text-xs break-all';p.textContent=k+': '+(v===''?'(vacío)':String(v));detail.append(p);}
+                            }
+                            const buttons=document.createElement('div');buttons.className='flex gap-2 flex-wrap';detail.append(buttons);
+                            for(const [op,label,css] of [['approve','Aprobar','bg-emerald-700'],['reject','Rechazar','bg-red-700']]){
+                                const b=document.createElement('button');b.type='button';b.className=css+' px-3 py-2 rounded text-white';b.textContent=label;buttons.append(b);
+                                b.onclick=async()=>{
+                                    if(tenant!==window.currentTenantId||wlCambiosLegajoBusy)return;
+                                    if(!confirm(op==='approve'?'Confirmá que verificaste la identidad y que los cambios corresponden al titular. ¿Aprobar?':'¿Rechazar la solicitud?'))return;
+                                    wlCambiosLegajoBusy=true;for(const child of buttons.children)child.disabled=true;
+                                    try{const {data,error}=await window.db.functions.invoke('wl-legajo-cambios',{body:{tenant,id:r.id,op}});if(error||!data?.ok)throw Error('No se pudo confirmar la resolución.');alert('Solicitud resuelta.');}
+                                    catch(e){alert(e.message);}
+                                    finally{wlCambiosLegajoBusy=false;await cargarPadron();}
+                                };
+                            }
+                        }catch(e){detail.textContent='Error: '+e.message;review.disabled=false;}
+                    };
+                    root.append(card);
+                }
+            }catch(e){root.textContent='No se pudieron cargar las solicitudes: '+e.message;}
+        }
         async function cargarPadron(filtro = '') {
+            cargarCambiosLegajo();
             const tbody = document.getElementById('padron-body');
             tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center">Cargando...</td></tr>';
             try {
