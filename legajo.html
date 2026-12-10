@@ -241,7 +241,20 @@
         #screen-foto .wl-photo-primary svg { color: #fff; }
         #screen-foto .wl-photo-primary:focus-visible { outline: 3px solid #60a5fa; outline-offset: 3px; }
         .wl-crop-roseta { position:absolute; pointer-events:none; z-index:3; object-fit:fill; max-width:none !important; max-height:none !important; opacity:.88; }
-        .wl-crop-face-guide { position:absolute; inset:5% 7%; border:2px dashed rgba(255,255,255,.95); border-radius:50%; pointer-events:none; z-index:3; box-shadow:0 0 0 1px rgba(15,23,42,.4); }
+        .wl-carnet-frame { position:relative; flex:none; background-color:#d9dee3; background-repeat:no-repeat; border:1px solid #87929f; border-radius:3px; box-shadow:0 2px 12px #0002; overflow:hidden; }
+        .wl-carnet-inner { position:absolute; overflow:hidden; background:#fff; border:1px solid #87929f; }
+        .wl-carnet-inner canvas,.wl-carnet-inner video { display:block; width:100%; height:100%; object-fit:contain; background:#fff; }
+        .wl-carnet-inner canvas { touch-action:none; cursor:grab; }
+        .wl-carnet-inner canvas:active { cursor:grabbing; }
+        .wl-carnet-frame .wl-crop-roseta { z-index:4; pointer-events:none; }
+        #screen-foto.active ~ #bottom-nav,body.wl-photo-open #bottom-nav { display:none !important; }
+        body.wl-photo-open #app-header { visibility:hidden; }
+        body.wl-photo-open { overflow:hidden; }
+        #screen-foto.active { z-index:10000 !important; }
+        #screen-foto .wl-photo-stage { display:flex; align-items:center; justify-content:center; background:#edf0f4; border:1px solid #dce2e9; }
+        #screen-foto .wl-photo-actions button:disabled { opacity:.5; }
+        #screen-foto .wl-photo-actions { position:relative; z-index:5; }
+        #screen-foto .wl-photo-shell { box-sizing:border-box; }
         /* Dedicated full-viewport editor; never inherits wallet scrolling/nav height. */
         #screen-foto.active { position:fixed; inset:0; z-index:100; width:100%; height:100vh; height:100dvh; padding:0 !important; overflow:hidden; background:#fff; transform:none; opacity:1; }
         #screen-foto .wl-photo-shell { width:100%; max-width:480px; margin:auto; height:100%; min-height:0; display:flex; flex-direction:column; gap:10px; padding:12px 12px max(12px,env(safe-area-inset-bottom)); overflow:hidden; }
@@ -253,7 +266,7 @@
         #screen-foto #foto-selector-ui:not(.hidden) { flex:1; min-height:0; overflow:auto; justify-content:center; }
         #screen-foto #foto-cropper-ui:not(.hidden),#screen-foto #foto-camera-ui:not(.hidden) { flex:1; min-height:0; display:flex; flex-direction:column; gap:8px; margin:0; overflow:hidden; }
         #screen-foto .wl-photo-help { flex:none; color:#334155; font-size:12px; line-height:1.3; margin:0; }
-        #screen-foto .wl-photo-stage { flex:1 1 0; min-height:0; width:100%; position:relative; overflow:hidden; border-radius:12px; background:#17263d; }
+        #screen-foto .wl-photo-stage { flex:1 1 0; min-height:0; width:100%; position:relative; overflow:hidden; border-radius:12px; background:#edf0f4; display:flex; align-items:center; justify-content:center; }
         #screen-foto .wl-photo-actions { flex:none; display:flex; gap:8px; width:100%; align-items:stretch; }
         #screen-foto .wl-photo-actions button { min-height:48px; padding:8px; border-radius:10px; font-size:12px; }
         #screen-foto .wl-photo-zoom { flex:none; display:flex; gap:8px; align-items:center; justify-content:center; }
@@ -502,19 +515,18 @@
             </div>
 
             <div id="foto-camera-ui" class="hidden flex-col gap-3 mt-2">
-                <p class="wl-photo-help font-semibold">Centrás tu rostro y después ajustás el encuadre.</p>
-                <div class="wl-photo-stage">
-                    <video id="foto-camera-video" autoplay muted playsinline class="w-full h-full object-cover" style="transform:scaleX(-1)"></video>
-                    <div class="wl-crop-face-guide" aria-hidden="true"></div>
+                <p class="wl-photo-help font-semibold">Encuadrá cabeza, cuello y hombros dentro del marco de la credencial.</p>
+                <div id="foto-camera-stage" class="wl-photo-stage">
+                    <div id="foto-camera-frame" class="wl-carnet-frame"><div class="wl-carnet-inner"><video id="foto-camera-video" autoplay muted playsinline></video></div></div>
                 </div>
                 <div class="wl-photo-actions"><button type="button" class="flex-1 bg-slate-100 text-slate-700 font-bold" onclick="cerrarCamaraLegajo()">VOLVER</button>
                 <button type="button" id="foto-camera-shot" disabled class="wl-photo-primary flex-[2] font-bold disabled:opacity-50" onclick="capturarFotoLegajo()">CAPTURAR FOTO</button></div>
                 <button type="button" class="wl-photo-camera-native font-semibold underline" onclick="cerrarCamaraLegajo();document.getElementById('input-foto-camara').click()">Usar cámara del teléfono</button>
             </div>
             <div id="foto-cropper-ui" class="hidden flex-col w-full gap-4 mt-2">
-                <p id="foto-crop-help" class="wl-photo-help font-semibold">Mové la foto para centrar el rostro. Usá + y − para ajustar el tamaño.</p>
+                <p id="foto-crop-help" class="wl-photo-help font-semibold">Foto tipo carnet: cabeza, cuello y hombros. Arrastrá la imagen o ajustá el tamaño.</p>
                 <div id="foto-crop-stage" class="wl-photo-stage">
-                    <img id="image-to-crop" src="" style="max-width: 100%; max-height: 100%; display: block;" alt="Imagen a recortar">
+                    <div id="foto-crop-frame" class="wl-carnet-frame"><div class="wl-carnet-inner"><canvas id="image-to-crop" aria-label="Vista previa de la fotografía de carnet"></canvas></div></div>
                 </div>
                 <div class="wl-photo-zoom"><button type="button" aria-label="Alejar" onclick="cropperInstance?.zoom(-0.1)">−</button><span class="text-xs text-slate-500">Ajustar tamaño</span><button type="button" aria-label="Acercar" onclick="cropperInstance?.zoom(0.1)">+</button><button type="button" aria-label="Restablecer encuadre" onclick="cropperInstance?.reset()">↺</button></div>
                 <div class="wl-photo-actions">
@@ -957,10 +969,12 @@
             safeClass('foto-selector-ui','remove','flex');safeClass('foto-selector-ui','add','hidden');
             safeClass('foto-camera-ui','remove','hidden');safeClass('foto-camera-ui','add','flex');
             el('foto-camera-shot').disabled=true;
+            requestAnimationFrame(ajustarMarcosFotoLegajo);
             try{
                 const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:960}},audio:false});
                 if(attempt!==wlCameraAttempt){stream.getTracks().forEach(t=>t.stop());return;}
                 wlPhotoStream=stream;const v=el('foto-camera-video');v.srcObject=stream;
+                ajustarMarcosFotoLegajo();
                 await v.play();if(attempt===wlCameraAttempt)el('foto-camera-shot').disabled=false;
             }catch(e){
                 if(attempt!==wlCameraAttempt)return;
@@ -1272,6 +1286,8 @@
         }
 
         function cerrarSesion() {
+            document.body.classList.remove('wl-photo-open');
+            cancelarRecorte();
             detenerCamaraLegajo();
             limpiarLegajoPrivado();
             wlPrivateTracking='';
@@ -1355,6 +1371,7 @@
 
         function cambiarPantallaLogin(screenId) {
             if(screenId==='screen-foto'&&!puedeEditarPerfil())return;
+            document.body.classList.toggle('wl-photo-open',screenId==='screen-foto');
             detenerCamaraLegajo();
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             safeClass(screenId, 'add', 'active');
@@ -1381,6 +1398,7 @@
         }
 
         function switchNavTab(tabId) {
+            document.body.classList.remove('wl-photo-open');
             detenerCamaraLegajo();
             document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
             const tabBtn = el(`nav-${tabId}`);
@@ -1876,49 +1894,89 @@
             const file=inputElement.files?.[0];inputElement.value='';
             if(file)abrirRecorteFoto(file);
         }
-        function proporcionesFotoLegajo(){
-            const p=configDiseno.foto;
-            const w=Number(p?.width),h=Number(p?.height);
-            const ratio=w>0&&h>0?w/h:1;
-            return Number.isFinite(ratio)&&ratio>=.45&&ratio<=2?ratio:1;
+        function geometriaFotoLegajo(){
+            const p=configDiseno.foto||{};
+            const w=Number(p.width),h=Number(p.height),x=Number(p.left),y=Number(p.top);
+            if(w>0&&h>0&&w/h>=.45&&w/h<=2&&Number.isFinite(x)&&Number.isFinite(y))return {w,h,x,y};
+            return {w:216,h:245,x:224,y:316};
         }
-        function instalarGuiaRoseta(){
-            const box=el('foto-cropper-ui')?.querySelector('.cropper-crop-box');
-            if(!box)return;
-            box.querySelectorAll('.wl-crop-roseta,.wl-crop-face-guide').forEach(x=>x.remove());
-            const p=configDiseno.foto,r=configDiseno.roseta;
-            const valid=p&&r&&[p.width,p.height,p.left,p.top,r.width,r.height,r.left,r.top].every(v=>Number.isFinite(Number(v)))&&Number(p.width)>0&&Number(p.height)>0&&Number(r.width)>0&&Number(r.height)>0;
-            const help=el('foto-crop-help');
-            const guide=()=>{if(help)help.textContent='Centrás el rostro dentro de la guía circular. Usá + y − para ajustar.';const oval=document.createElement('div');oval.className='wl-crop-face-guide';oval.setAttribute('aria-hidden','true');box.append(oval);};
-            if(!rosetaUrl||!valid){guide();return;}
-            if(help)help.textContent='Centrás el rostro dentro de la roseta oficial. Usá + y − para ajustar.';
-            const img=document.createElement('img');img.className='wl-crop-roseta';img.alt='';img.setAttribute('aria-hidden','true');
-            Object.assign(img.style,{left:((r.left-r.width/2)-(p.left-p.width/2))/p.width*100+'%',top:((r.top-r.height/2)-(p.top-p.height/2))/p.height*100+'%',width:r.width/p.width*100+'%',height:r.height/p.height*100+'%'});
-            img.onerror=()=>{img.remove();guide();};img.src=rosetaUrl;box.append(img);
+        function proporcionesFotoLegajo(){const p=geometriaFotoLegajo();return p.w/p.h;}
+        function ajustarMarcosFotoLegajo(){
+            const p=geometriaFotoLegajo(),m=Math.max(5,Math.round(Math.min(p.w,p.h)*.045));
+            const fw=p.w+2*m,fh=p.h+2*m;
+            for(const [stageId,frameId] of [['foto-camera-stage','foto-camera-frame'],['foto-crop-stage','foto-crop-frame']]){
+                const stage=el(stageId),frame=el(frameId);if(!stage||!frame||!stage.clientWidth||!stage.clientHeight)continue;
+                const size=Math.min((stage.clientWidth-16)/fw,(stage.clientHeight-16)/fh,2);
+                if(size<=0)continue;
+                frame.style.width=fw*size+'px';frame.style.height=fh*size+'px';
+                const inner=frame.querySelector('.wl-carnet-inner');
+                Object.assign(inner.style,{left:m/fw*100+'%',top:m/fh*100+'%',width:p.w/fw*100+'%',height:p.h/fh*100+'%'});
+                if(bgCredencialFrente){
+                    frame.style.backgroundImage='url('+JSON.stringify(bgCredencialFrente)+')';
+                    frame.style.backgroundSize=(1000/fw*100)+'% '+(630/fh*100)+'%';
+                    frame.style.backgroundPosition=((p.x-p.w/2-m)/(1000-fw)*100)+'% '+((p.y-p.h/2-m)/(630-fh)*100)+'%';
+                }
+                frame.querySelectorAll('.wl-crop-roseta').forEach(n=>n.remove());
+                const r=configDiseno.roseta;
+                if(rosetaUrl&&r&&[r.width,r.height,r.left,r.top].every(v=>Number.isFinite(Number(v)))&&r.width>0&&r.height>0){
+                    const img=document.createElement('img');img.className='wl-crop-roseta';img.alt='';img.setAttribute('aria-hidden','true');
+                    Object.assign(img.style,{left:((r.left-r.width/2)-(p.x-p.w/2-m))/fw*100+'%',top:((r.top-r.height/2)-(p.y-p.h/2-m))/fh*100+'%',width:r.width/fw*100+'%',height:r.height/fh*100+'%'});
+                    img.onerror=()=>img.remove();img.src=rosetaUrl;frame.append(img);
+                }
+            }
+        }
+        window.addEventListener('resize',ajustarMarcosFotoLegajo);
+        window.visualViewport?.addEventListener('resize',ajustarMarcosFotoLegajo);
+        if(typeof ResizeObserver==='function'){
+            window.addEventListener('DOMContentLoaded',()=>{
+                const observer=new ResizeObserver(ajustarMarcosFotoLegajo);
+                for(const id of ['foto-camera-stage','foto-crop-stage']){const stage=el(id);if(stage)observer.observe(stage);}
+            });
         }
         function abrirRecorteFoto(file) {
             if(!puedeEditarPerfil())return;
             if(file.size>8*1024*1024){alert('Archivo muy pesado. Máximo 8MB.');return;}
-            if(!file.type.startsWith('image/')){alert('Seleccioná una imagen válida.');return;}
-            if(typeof Cropper!=='function'){alert('No se pudo cargar el recortador. Recargá la página.');return;}
+            if(file.type&&!file.type.startsWith('image/')){alert('Seleccioná una imagen válida.');return;}
             if(cropperInstance){cropperInstance.destroy();cropperInstance=null;}
             if(wlPhotoObjectUrl)URL.revokeObjectURL(wlPhotoObjectUrl);
-            wlPhotoObjectUrl=URL.createObjectURL(file);
-            const img=el('image-to-crop');
-            el('screen-foto').dataset.photoMode='crop';
-            el('btn-guardar-recorte').disabled=true;
+            const objectUrl=URL.createObjectURL(file);wlPhotoObjectUrl=objectUrl;
+            const canvas=el('image-to-crop'),btn=el('btn-guardar-recorte');
+            el('screen-foto').dataset.photoMode='crop';btn.disabled=true;
             safeClass('foto-selector-ui','remove','flex');safeClass('foto-selector-ui','add','hidden');
             safeClass('foto-cropper-ui','remove','hidden');safeClass('foto-cropper-ui','add','flex');
-            img.src=wlPhotoObjectUrl;
-            cropperInstance=new Cropper(img,{
-                aspectRatio:proporcionesFotoLegajo(),viewMode:1,dragMode:'move',autoCropArea:.95,center:false,
-                highlight:false,guides:false,cropBoxMovable:false,cropBoxResizable:false,toggleDragModeOnDblclick:false,
-                responsive:true,restore:true,minContainerWidth:0,minContainerHeight:0,
-                ready(){instalarGuiaRoseta();el('btn-guardar-recorte').disabled=false;}
-            });
+            requestAnimationFrame(ajustarMarcosFotoLegajo);
+            const image=new Image();
+            image.onerror=()=>{if(wlPhotoObjectUrl===objectUrl){cancelarRecorte();alert('No se pudo abrir esta fotografía. Elegí otra imagen.');}};
+            image.onload=()=>{
+                if(wlPhotoObjectUrl!==objectUrl||!el('screen-foto').classList.contains('active'))return;
+                const ratio=proporcionesFotoLegajo();
+                canvas.width=Math.round(ratio>=1?800:800*ratio);canvas.height=Math.round(ratio>=1?800/ratio:800);
+                const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+                const base=Math.min(W/image.naturalWidth,H/image.naturalHeight);
+                let zoom=1,dx=0,dy=0,drag=null;
+                function paint(){
+                    const w=image.naturalWidth*base*zoom,h=image.naturalHeight*base*zoom;
+                    dx=Math.max(-Math.max(0,(W+w)/2-W*.35),Math.min(Math.max(0,(W+w)/2-W*.35),dx));
+                    dy=Math.max(-Math.max(0,(H+h)/2-H*.35),Math.min(Math.max(0,(H+h)/2-H*.35),dy));
+                    ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+                    ctx.imageSmoothingQuality='high';ctx.drawImage(image,(W-w)/2+dx,(H-h)/2+dy,w,h);
+                }
+                canvas.onpointerdown=e=>{if(btn.disabled)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx,dy};canvas.setPointerCapture(e.pointerId);};
+                canvas.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;dx=drag.dx+(e.clientX-drag.x)*W/rect.width;dy=drag.dy+(e.clientY-drag.y)*H/rect.height;paint();};
+                canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
+                cropperInstance={
+                    zoom(delta){if(btn.disabled)return;zoom=Math.max(.65,Math.min(3,zoom*(1+delta)));paint();},
+                    reset(){if(btn.disabled)return;zoom=1;dx=dy=0;paint();},
+                    getCroppedCanvas(){return canvas;},
+                    destroy(){canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null;ctx.clearRect(0,0,W,H);}
+                };
+                paint();ajustarMarcosFotoLegajo();btn.disabled=false;
+            };
+            image.src=objectUrl;
         }
 
         function cancelarRecorte() {
+            el('btn-guardar-recorte').disabled=true;
             el('screen-foto').dataset.photoMode='select';
             if (cropperInstance) {
                 cropperInstance.destroy();
@@ -1943,14 +2001,7 @@
             btn.disabled = true;
             
             try {
-                const ratio=proporcionesFotoLegajo();
-                const canvas = cropperInstance.getCroppedCanvas({
-                    width: Math.round(ratio>=1?800:800*ratio),
-                    height: Math.round(ratio>=1?800/ratio:800),
-                    fillColor: '#fff',
-                    imageSmoothingEnabled: true,
-                    imageSmoothingQuality: 'high'
-                });
+                const canvas = cropperInstance.getCroppedCanvas();
                 
                 canvas.toBlob(async (blob) => {
                     try {
