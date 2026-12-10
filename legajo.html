@@ -574,7 +574,7 @@
 
     <div id="screen-perfil" class="screen">
         <div class="max-w-md mx-auto w-full">
-            <p id="perfil-edicion-aviso" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs mb-4">Para editar tu información personal, ingresá desde tu enlace privado de seguimiento. La consulta por DNI no verifica la titularidad.</p>
+            <p id="perfil-edicion-aviso" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs mb-4">Podés cargar una nueva foto o solicitar cambios de contacto sin códigos. El registro revisará los cambios antes de incorporarlos a tu legajo.</p>
             <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-center mb-6 flex flex-col items-center">
                 <div class="w-24 h-24 rounded-full border-4 overflow-hidden shadow-lg mb-4 bg-slate-100" style="border-color: var(--wl-secondary)">
                     <img id="perfil-foto-preview" src="" class="w-full h-full object-cover object-top" alt="Tu foto">
@@ -1098,7 +1098,13 @@
         }
         function privateReadOnly(){if((alumnoActual?.wl_preaut_curso_id||alumnoActual?.private_readonly)){alert('Este trámite requiere un acceso autorizado.');return true;}return false;}
         function tieneLegajoPrivado(){return !!(alumnoActual?.wl_preaut_curso_id && !alumnoActual?.dni_access && /^[a-f0-9]{64}$/.test(wlPrivateTracking));}
-        function puedeEditarPerfil(){if(tieneLegajoPrivado())return true;alert('Estás en la consulta pública de credenciales. Abrí tu legajo desde el enlace privado de titularidad una vez; luego podrás cambiar tu foto y guardar tus datos sin introducir códigos durante la sesión.');return false;}
+        function puedeEditarPerfil(){return !!(alumnoActual&&(tieneLegajoPrivado()||(alumnoActual.dni_access&&/^\d{7,9}$/.test(alumnoActual.dni||''))));}
+        async function solicitarCambioLegajo(op,payload){
+            if(!alumnoActual?.dni_access)throw new Error('Ingresá a tu legajo.');
+            const {data,error}=await window.db.functions.invoke('wl-legajo-cambios',{body:{tenant:window.currentTenantId,dni:String(alumnoActual.dni),op,...payload}});
+            if(error){let msg='No se pudo enviar el cambio. Puede haber una solicitud pendiente.';try{const e=await error.context.json();if(e?.error)msg=e.error;}catch{}throw new Error(msg);}
+            if(!data?.ok)throw new Error(data?.error||'No se pudo registrar el cambio.');
+        }
         async function actualizarLegajoPrivado(op,payload){
             const id=String(alumnoActual.id),codigo=wlPrivateTracking;
             const {data,error}=await window.db.functions.invoke('wl-preaut-legajo',{body:{tenant:window.currentTenantId,codigo,op,...payload}});
@@ -1280,7 +1286,7 @@
                 safeClass('foto-selector-ui', 'remove', 'hidden');
                 safeClass('foto-selector-ui', 'add', 'flex');
                 
-                if (alumnoActual && alumnoActual.foto_perfil_url) {
+                if (alumnoActual && (alumnoActual.foto_perfil_url || alumnoActual.dni_access)) {
                     safeClass('btn-cerrar-foto', 'remove', 'hidden');
                 } else {
                     safeClass('btn-cerrar-foto', 'add', 'hidden');
@@ -1843,9 +1849,14 @@
                     try {
                         if(!blob)throw new Error('No se pudo procesar la fotografía.');
                         const foto=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('No se pudo leer la fotografía.'));reader.readAsDataURL(blob);});
-                        await actualizarLegajoPrivado('photo',{foto});
-                        await iniciarWallet();
-                        alert("Foto de perfil actualizada con éxito.");
+                        if(tieneLegajoPrivado()){
+                            await actualizarLegajoPrivado('photo',{foto});
+                            await iniciarWallet();
+                            alert("Foto de perfil actualizada con éxito.");
+                        }else{
+                            await solicitarCambioLegajo('photo',{foto});
+                            alert("Foto recibida. Se incorporará a tu credencial después de la revisión del registro.");
+                        }
                         switchNavTab('perfil');
                         btn.innerHTML=txt;
                         btn.disabled=false;
@@ -1886,13 +1897,15 @@
             
             try {
                 if(email&&!el('perfil-email').checkValidity())throw new Error('Ingresá un correo válido.');
-                await actualizarLegajoPrivado('profile',{perfil:{
-                    telefono:tel,email,provincia_laboral:provincia,
-                    facebook_url:facebook,instagram_url:instagram,linkedin_url:linkedin,
-                    figurar_directorio:directorio
-                }});
-                await iniciarWallet();
-                alert("Perfil actualizado correctamente.");
+                const perfil={telefono:tel,email,provincia_laboral:provincia,facebook_url:facebook,instagram_url:instagram,linkedin_url:linkedin,figurar_directorio:directorio};
+                if(tieneLegajoPrivado()){
+                    await actualizarLegajoPrivado('profile',{perfil});
+                    await iniciarWallet();
+                    alert("Perfil actualizado correctamente.");
+                }else{
+                    await solicitarCambioLegajo('profile',{perfil});
+                    alert("Cambios enviados al registro para revisión.");
+                }
                 switchNavTab('wallet');
             } catch (err) {
                 alert("Error al actualizar datos: " + err.message);
