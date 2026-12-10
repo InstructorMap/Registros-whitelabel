@@ -1,4 +1,4 @@
-/* IRIS Web: consent-first, local guided commercial assistance for REMAEP. */
+/* IRIS Web: tenant-scoped, consent-first institutional guidance. */
 (()=>{
 "use strict";
 const legacyHosts=new Set(["remaep.com","www.remaep.com"]);
@@ -8,9 +8,17 @@ const neutralStates=[...visualStates,"confirmacion","advertencia","agradecimient
 let profile=null;
 function tenantProfile(slug,host,config){
  const remaep=slug==="remaep"&&legacyHosts.has(host);
- return {remaep,slug,name:remaep?"REMAEP":String(config?.nombre_institucion||"Registro").trim().slice(0,100),directory:remaep?"":"assets/iris/white-label/",ready:remaep};
+ return {remaep,slug,tenantId:config?.id||null,name:remaep?"REMAEP":String(config?.nombre_institucion||"Registro").trim().slice(0,100),directory:remaep?"":"assets/iris/white-label/",ready:remaep};
 }
 const asset=(state)=>new URL((profile?.directory||"")+"iris-"+state+".webp",assetBase).href;
+function validNeutralManifest(pack){
+ return !!pack&&pack.approved===true&&pack.style==="photorealistic-institutional"&&pack.brandNeutral===true&&pack.format==="animated-webp"&&pack.staticFallback==="iris-avatar.webp"&&Array.isArray(pack.states)&&pack.states.length===neutralStates.length&&neutralStates.every(state=>pack.states.includes(state));
+}
+function reactionFor(state,remaep){
+ if(visualStates.has(state))return state;
+ if(neutralStates.includes(state)&&!remaep)return state;
+ return ({confirmacion:"respondiendo",advertencia:"preocupacion",agradecimiento:"despedida"})[state]||"reposo";
+}
 async function approvedNeutralPack(){
  try{
   const url=new URL("assets/iris/white-label/manifest.json",assetBase);
@@ -18,7 +26,7 @@ async function approvedNeutralPack(){
   const response=await fetch(url,{cache:"no-cache",signal:AbortSignal.timeout(5000)});
   if(!response.ok)return false;
   const pack=await response.json();
-  return pack.approved===true&&pack.style==="photorealistic-institutional"&&pack.brandNeutral===true&&pack.format==="animated-webp"&&Array.isArray(pack.states)&&neutralStates.every(state=>pack.states.includes(state));
+  return validNeutralManifest(pack);
  }catch{return false;}
 }
 const categories={a1:"A1",a2:"A2",a3:"A3",a4:"A4"};
@@ -210,7 +218,7 @@ function normalizeIrisSettings(raw){
  return {enabled:row.enabled!==false,proactive:row.proactive!==false,voice_available:row.voice_available!==false,greeting:typeof row.greeting==="string"?row.greeting.trim().slice(0,300):"",dwell_seconds:Number.isInteger(row.dwell_seconds)&&row.dwell_seconds>=8&&row.dwell_seconds<=60?row.dwell_seconds:12,max_suggestions:Number.isInteger(row.max_suggestions)&&row.max_suggestions>=0&&row.max_suggestions<=3?row.max_suggestions:3};
 }
 let mounted=false,mounting=false;
-function eligible(){return !!window.tenantConfigGlobal&&!!window.currentTenantId&&typeof window.switchSection==="function"&&(!profile||profile.slug===window.tenantSlugActivo)&&(!legacyHosts.has(location.hostname)||window.tenantSlugActivo==="remaep");}
+function eligible(){return !!window.tenantConfigGlobal&&!!window.currentTenantId&&window.tenantConfigGlobal.id===window.currentTenantId&&typeof window.switchSection==="function"&&(!profile||(profile.slug===window.tenantSlugActivo&&profile.tenantId===window.currentTenantId))&&(!legacyHosts.has(location.hostname)||window.tenantSlugActivo==="remaep");}
 function special(){const p=new URLSearchParams(location.search);return ["inscripcion","preautorizadas","promo_hash","mat"].some(k=>p.has(k))||!!location.hash;}
 function element(tag,cls,txt){const x=document.createElement(tag);if(cls)x.className=cls;if(txt)x.textContent=txt;return x;}
 async function init(){
@@ -310,8 +318,8 @@ async function init(){
  const visual=element("div","iris-visual"),character=element("img","iris-character"),visualText=element("div"),visualStatus=element("small",null,"Disponible para orientarte");
  character.alt="";character.decoding="async";visualText.append(element("strong",null,"Soy IRIS"),visualStatus);visual.append(character,visualText);
  const motion=window.matchMedia("(prefers-reduced-motion: reduce)");let visualState="reposo",visualTimer=0;
- const labels={bienvenida:"¡Bienvenido al registro!",reposo:"Disponible para orientarte",escuchando:"Te leo",pensando:"Procesando tu consulta",respondiendo:"Te cuento",orientando:"Te muestro cómo continuar",credencial:"Credenciales verificables",documentacion:"Orientación documental",invitando:"Conocé nuestras opciones",celebrando:"Solicitud recibida",preocupacion:"Estoy para ayudarte",despedida:"Hasta pronto"};
- function setVisual(state,settle=0){if(!visualStates.has(state))state="reposo";clearTimeout(visualTimer);visualState=state;visualStatus.textContent=labels[state];const url=asset(motion.matches||document.hidden?"avatar":state);character.hidden=false;if(character.src!==url)character.src=url;if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
+ const labels={bienvenida:"¡Bienvenido al registro!",reposo:"Disponible para orientarte",escuchando:"Te leo",pensando:"Procesando tu consulta",respondiendo:"Te cuento",orientando:"Te muestro cómo continuar",credencial:"Credenciales verificables",documentacion:"Orientación documental",invitando:"Conocé nuestras opciones",celebrando:"Solicitud recibida",preocupacion:"Estoy para ayudarte",despedida:"Hasta pronto",confirmacion:"De acuerdo",advertencia:"Revisá la información",agradecimiento:"Gracias por tu consulta"};
+ function setVisual(state,settle=0){state=reactionFor(state,profile.remaep);clearTimeout(visualTimer);visualState=state;visualStatus.textContent=labels[state];const url=asset(motion.matches||document.hidden?"avatar":state);character.hidden=false;if(character.src!==url)character.src=url;if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
  character.onerror=()=>{if(character.src!==asset("avatar"))character.src=asset("avatar");else character.hidden=true;};motion.addEventListener?.("change",()=>{if(dialog.open)setVisual(visualState);});document.addEventListener("visibilitychange",()=>{if(dialog.open)setVisual(visualState);});
  field.addEventListener("input",()=>setVisual(field.value.trim()?"escuchando":"reposo"));
  const voiceTools=element("div","iris-voice-tools"),mic=element("button","iris-choice","🎙 Hablar"),voice=element("button","iris-choice","🔈 Activar voz"),repeat=element("button","iris-choice","Escuchar respuesta"),voiceStatus=element("p","iris-note");
@@ -371,6 +379,7 @@ async function init(){
  function navigate(id,selector){
   const guideKey=selector?selector.slice(1):id;
   const guide=guidanceTargets[guideKey]||guidanceTargets[id];
+  const guideText=!profile.remaep&&id==="seccion-tracking"?"Consultá las opciones oficiales de seguimiento de tu registro.":guide?.text;
   closeDialog();clearGuide();window.switchSection(id);
   if(!guide)return;
   guideFrame=requestAnimationFrame(()=>{
@@ -380,12 +389,12 @@ async function init(){
    target.scrollIntoView({block:"start",behavior:"auto"});
    const box=element("div");box.id="wl-iris-guide";box.setAttribute("role","status");
    const image=element("img");image.alt="";image.src=asset(motion.matches?"avatar":"orientando");image.onerror=()=>{image.hidden=true;};
-   const content=element("div");content.append(element("strong",null,"IRIS"),element("p",null,guide.text));
+   const content=element("div");content.append(element("strong",null,"IRIS"),element("p",null,guideText));
    const dismiss=element("button",null,"×");dismiss.type="button";dismiss.setAttribute("aria-label","Cerrar guía de IRIS");dismiss.addEventListener("click",clearGuide);
    box.append(image,content,dismiss);document.body.append(box);guideTimer=setTimeout(clearGuide,12000);
   });
  }
- function orientation(key){const u=new URL("/interes-remaep.html",location.origin);if(categories[key])u.searchParams.set("campaign",key);u.hash="intake";return u.href;}
+ function orientation(key){if(!profile.remaep)return null;const u=new URL("/interes-remaep.html",location.origin);if(categories[key])u.searchParams.set("campaign",key);u.hash="intake";return u.href;}
  // Only coarse allowlisted events, no text, contact details or identifiers.
  const handoffs={enroll:0,institution:0};
  function signal(target){if(profile.remaep&&eligible()&&!special())window.dispatchEvent(new CustomEvent("wl:iris-analytics",{detail:{target}}));}
@@ -419,7 +428,7 @@ async function init(){
   const item=contextAnswer(key,session);
   contextHint.textContent=session.topic==="home"?"Nueva orientación":session.audience==="institucional"?"Orientación a capacitadores":currentCategory?"Consulta de categoría "+currentCategory.toUpperCase():"Orientación en curso";
   reply.textContent=categories[key]?(categoryInfo(key)||"La descripción oficial no está disponible en este momento. Consultá al registro.")+"\n\nLa categoría definitiva depende de la evaluación documental.":(knowledgeAnswer(key,session)||item.text);options.replaceChildren();
-  const state=key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"||key==="benefits"?"credencial":categories[key]||key==="individual"||key==="requirements"?"documentacion":["fees","individual-fees","institution-fees","renewal-fees","tracking","next-steps","institution-requirements","resume"].includes(key)?"orientando":key==="unrecognized"?"preocupacion":"respondiendo";
+  const state=key==="affirm"?"confirmacion":key==="farewell"?"agradecimiento":["privacy","replacement","payment"].includes(key)?"advertencia":key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"||key==="benefits"?"credencial":categories[key]||key==="individual"||key==="requirements"?"documentacion":["fees","individual-fees","institution-fees","renewal-fees","tracking","next-steps","institution-requirements","resume"].includes(key)?"orientando":key==="unrecognized"?"preocupacion":"respondiendo";
   setVisual(state,4200);if(dialog.open)speakResponse(reply.textContent,state);
   for(const [id,originalLabel] of item.choices){
    const label=categories[id]?categoryLabel(id):originalLabel;
@@ -453,6 +462,7 @@ async function init(){
   const h=window.innerHeight||document.documentElement.clientHeight;
   const candidates=[];
   for(const [key,item] of Object.entries(proactiveTopics)){
+   if(!profile.remaep&&key==="institution")continue;
    let height=0,active=false;
    for(const node of document.querySelectorAll(item.target)){
     if(!node.closest(".page-section.active-section"))continue;
@@ -520,7 +530,7 @@ async function init(){
  let feedbackTimer=0;
  function clearFeedback(){clearTimeout(feedbackTimer);document.getElementById("wl-iris-feedback")?.remove();}
  function showFeedback(state,message,sectionId){
-  if(!eligible()||special())return;
+  if(!eligible()||special()||(!profile.remaep&&sectionId==="seccion-convenios-b2b"))return;
   const section=document.getElementById(sectionId);if(!section||!section.closest(".page-section.active-section"))return;
   clearFeedback();
   const box=element("div","iris-event-feedback");box.id="wl-iris-feedback";box.dataset.section=sectionId;box.setAttribute("role","status");
