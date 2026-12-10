@@ -1,0 +1,10 @@
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
+const source=fs.readFileSync(path.join(__dirname,"..","arm","console-v30.js"),"utf8");
+new Function(source);
+const a=source.indexOf("function irisPriority("),b=source.indexOf("function renderIrisAgenda(",a);
+assert(a>=0&&b>a);
+const api=new Function(source.slice(a,b)+";return {irisPriority,irisAgenda};")();
+const now=Date.parse("2026-12-09T12:00:00Z"),base={status:"review",eligible:true,cross_gate:{allowed:true},next_review_at:"2026-12-08T12:00:00Z",institution:"Test"};
+const checks=[api.irisPriority(base,now).overdue,api.irisPriority({...base,cross_gate:null},now).group==="blocked",api.irisPriority({...base,status:"do_not_contact"},now).group==="closed",api.irisPriority({...base,draft_status:"approved"},now).group==="ready",api.irisAgenda([base,{...base,status:"replied"}],"active",now)[0].row.status==="replied",api.irisAgenda([{...base,status:"closed"}],"active",now).length===0,api.irisAgenda([base,{...base,next_review_at:"2026-12-10T12:00:00Z"}],"overdue",now).length===1,api.irisPriority({...base,status:"replied",eligible:false},now).group==="blocked"];
+checks.forEach((ok,i)=>assert(ok,"Check "+(i+1)));
+console.log(checks.length+" IRIS agenda checks passed");
