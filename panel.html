@@ -2858,11 +2858,17 @@
             try {
                 const id = document.getElementById('edit-padron-id').value;
                 const file = document.getElementById('edit-foto-file').files[0];
-                let fotoUrl = null;
-                if (file) {
-                    const fileName = `foto_edit_${Date.now()}.${file.name.split('.').pop()}`;
-                    await window.db.storage.from('renmcycf-media').upload(fileName, file, { cacheControl:'3600', upsert:true });
-                    fotoUrl = `${PROJECT_URL}/storage/v1/object/public/renmcycf-media/${fileName}`;
+                let fotoData = null;
+                if(file){
+                    const bitmap=await createImageBitmap(file);
+                    try{
+                        const scale=Math.min(1,800/Math.max(bitmap.width,bitmap.height));
+                        const canvas=document.createElement('canvas');
+                        canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+                        const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+                        fotoData=canvas.toDataURL('image/jpeg',0.85);
+                        if(fotoData.length>1200000)throw Error('La fotografía es demasiado grande.');
+                    }finally{bitmap.close();}
                 }
                 
                 const espStr = document.getElementById('edit-especialidades').value;
@@ -2886,13 +2892,16 @@
                     instagram_url: document.getElementById('edit-instagram').value || null,
                     linkedin_url: document.getElementById('edit-linkedin').value || null
                 };
-                if (fotoUrl) payload.foto_perfil_url = fotoUrl;
                 
                 const { error: updateError } = await window.db.from('renmcycf_padron')
                     .update(payload)
                     .eq('id', id)
                     .eq('tenant_id', window.currentTenantId);
                 if (updateError) throw updateError;
+                if(fotoData){
+                    const {data,error}=await window.db.functions.invoke('wl-legajo-cambios',{body:{tenant:window.currentTenantId,id,op:'staff_photo',foto:fotoData}});
+                    if(error||!data?.ok)throw Error('Los datos se guardaron, pero no se pudo confirmar la fotografía. Volvé a intentar.');
+                }
                     
                 alert("✅ Datos actualizados con éxito.");
                 cerrarModalEdicion(); cargarPadron();
