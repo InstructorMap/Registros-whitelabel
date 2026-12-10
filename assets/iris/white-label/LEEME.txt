@@ -1,0 +1,23 @@
+IRIS 2.0 White Label — paquete consolidado para revisión
+15 estados animados y avatar estático.
+Lotes 01 y 04: secuencias de poses; lotes 02 y 03: interpolación localizada. No hay sincronización labial con audio ni movimiento de video continuo.
+No activar hasta aprobar la revisión visual. approved: false.
+Destino: assets/iris/white-label/
+
+Verificación técnica:
+bienvenida: 6 fotogramas, 400 × 400, alfa verificado
+reposo: 4 fotogramas, 400 × 400, alfa verificado
+escuchando: 24 fotogramas, 400 × 400, alfa verificado
+pensando: 24 fotogramas, 400 × 400, alfa verificado
+respondiendo: 28 fotogramas, 400 × 400, alfa verificado
+orientando: 24 fotogramas, 400 × 400, alfa verificado
+credencial: 24 fotogramas, 400 × 400, alfa verificado
+documentacion: 24 fotogramas, 400 × 400, alfa verificado
+invitando: 24 fotogramas, 400 × 400, alfa verificado
+celebrando: 24 fotogramas, 400 × 400, alfa verificado
+preocupacion: 6 fotogramas, 400 × 400, alfa verificado
+despedida: 9 fotogramas, 400 × 400, alfa verificado
+confirmacion: 6 fotogramas, 400 × 400, alfa verificado
+advertencia: 6 fotogramas, 400 × 400, alfa verificado
+agradecimiento: 6 fotogramas, 400 × 400, alfa verificado
+avatar: 1 fotogramas, 400 × 400, alfa verificado
