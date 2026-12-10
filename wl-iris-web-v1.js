@@ -124,7 +124,7 @@ function advanceSession(previous,key){
  if(key==="home")return freshSession();
  const next={...previous,history:[...previous.history]};
  if(["instructor","institution","institution-fees","institution-requirements"].includes(key)){next.audience="institucional";next.category="";}
- if(["profile","individual","individual-fees"].includes(key)){next.audience="individual";if(key!=="individual-fees")next.category="";}
+ if(["profile","individual","individual-fees","tracking","payment","renewal","replacement","renewal-fees"].includes(key)){next.audience="individual";if(["profile","individual","tracking","payment","renewal","replacement"].includes(key))next.category="";}
  if(Object.prototype.hasOwnProperty.call(categories,key)){next.category=key;next.audience="individual";}
  if(!["greeting","farewell","unrecognized","resume","clarify","affirm","decline"].includes(key)){next.topic=key;if(next.history.at(-1)!==key)next.history=[...next.history,key].slice(-6);}
  return next;
@@ -148,8 +148,8 @@ function resolveContext(q,session){
   return ["renewal","renewal-fees"].includes(session.topic)?"renewal-fees":"fees";
  }
  if(/^(y )?(como|como hago|que hago|que necesito|como sigo|como empiezo|por donde empiezo|cuales son los pasos)$/.test(text)){
-  if(institutional)return "institution-requirements";
   if(["tracking","payment","renewal","replacement"].includes(session.topic))return session.topic;
+  if(institutional)return "institution-requirements";
   if(session.topic!=="home")return "next-steps";
   return "clarify";
  }
@@ -377,6 +377,7 @@ async function init(){
  let guideTimer=0,guideTarget=null,guideFrame=0;
  function clearGuide(){cancelAnimationFrame(guideFrame);clearTimeout(guideTimer);guideTarget?.classList.remove("wl-iris-guided");guideTarget=null;document.getElementById("wl-iris-guide")?.remove();}
  function navigate(id,selector){
+  if(!document.getElementById(id)){render("human");return;}
   const guideKey=selector?selector.slice(1):id;
   const guide=guidanceTargets[guideKey]||guidanceTargets[id];
   const guideText=!profile.remaep&&id==="seccion-tracking"?"Consultá las opciones oficiales de seguimiento de tu registro.":guide?.text;
@@ -520,7 +521,7 @@ async function init(){
  document.addEventListener("focusout",scheduleSuggestion);
  document.addEventListener("visibilitychange",scheduleSuggestion);
  window.addEventListener("pagehide",()=>{cancelAnimationFrame(suggestionFrame);cancelSuggestion();});
- function visibility(){const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();const help=document.getElementById("wl-iris-inline-help");if(help){help.hidden=special()||!eligible();if(help.hidden)help.open=false;}scheduleSuggestion();}
+ function visibility(){if(!eligible()){session=freshSession();currentCategory="";context="general";clearGuide();clearFeedback();}const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();const help=document.getElementById("wl-iris-inline-help");if(help){help.hidden=special()||!eligible();if(help.hidden)help.open=false;}scheduleSuggestion();}
  launch.addEventListener("click",()=>{if(!eligible()||special()||launch.hidden)return;const topic=suggestedTopic;signal("open");cancelSuggestion();render(topic|| (session.topic==="home"?"home":"resume"));dialog.showModal();close.focus();if(voiceEnabled)speakResponse(reply.textContent,visualState);});
  close.addEventListener("click",()=>{
   if(closeTimer)return;stopListening();stopSpeech();cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
