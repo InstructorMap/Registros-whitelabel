@@ -3866,10 +3866,11 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
         // Read-only summary using the existing tenant-scoped, expiring bearer code.
         function wlTrackingSummary(rows) {
             if(!Array.isArray(rows)||!rows.length)return 'No hay trámites disponibles para este código. Consultá al registro.';
-            const labels={PENDIENTE:'Pendiente de revisión',EN_REVISION:'En revisión',EN_AUDITORIA:'En auditoría',APROBADO:'Aprobado',OBSERVADO:'Requiere contactar al registro'};
+            // Restore the original lifecycle labels without exposing the original raw expediente fields.
+            const labels={PENDIENTE:'Pendiente de auditoría inicial',EN_REVISION:'En revisión',EN_AUDITORIA:'En revisión por el Comité',APROBADO:'Aprobado',OBSERVADO:'Requiere contactar al registro',RECHAZADO:'Requiere contactar al registro',RENOVACION_PENDIENTE:'Renovación pendiente de revisión'};
             const totals=new Map();
             for(const row of rows){
-                const key=String(row?.estado||'').trim().toUpperCase();
+                const key=String(row?.estado||'').trim().toUpperCase().replace(/\s+/g,'_');
                 const label=Object.prototype.hasOwnProperty.call(labels,key)?labels[key]:'Consultar al registro';
                 totals.set(label,(totals.get(label)||0)+1);
             }
