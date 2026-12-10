@@ -2705,6 +2705,19 @@
         // 7. PADRÓN GLOBAL Y EDICIÓN COMPLETA
         // ==========================================
         let wlCambiosLegajoBusy=false;
+        async function gestionarAccesoFotoTitular(id,revocar=false){
+            if(!confirm(revocar?'¿Revocar el acceso personal de este titular?':'Verificá que se trata del titular antes de generar el enlace. Un nuevo enlace revoca el acceso anterior. ¿Continuar?'))return;
+            try{
+                const {data,error}=await window.db.functions.invoke('wl-legajo-cambios',{body:{tenant:window.currentTenantId,id,op:revocar?'owner_revoke':'owner_issue'}});
+                if(error||!data?.ok)throw Error('No se pudo gestionar el acceso personal.');
+                if(revocar){alert('Acceso personal revocado.');return;}
+                const link=new URL('/legajo.html',location.origin);
+                if(window.tenantSlugActivo)link.searchParams.set('tenant',window.tenantSlugActivo);
+                link.hash='activar_foto='+data.token;
+                try{await navigator.clipboard.writeText(link.href);alert('Enlace personal copiado. Compartilo únicamente con el titular. Vence en 7 días y se usa una sola vez.');}
+                catch{prompt('Compartí únicamente con el titular. Enlace de un solo uso:',link.href);}
+            }catch(e){alert(e.message);}
+        }
         async function cargarCambiosLegajo(){
             const root=document.getElementById('wl-legajo-cambios-list');if(!root||wlCambiosLegajoBusy)return;
             const tenant=window.currentTenantId;root.textContent='Cargando solicitudes...';
@@ -2790,6 +2803,7 @@
                         <td class="p-4 text-right flex justify-end gap-2">
                             <a href="https://wa.me/${p.telefono || whatsappRegistro || '5490000000000'}" target="_blank" class="bg-emerald-600/20 text-emerald-400 p-2 rounded hover:bg-emerald-600/40 transition-colors" title="Contactar por WhatsApp"><i data-lucide="message-circle" class="w-4 h-4"></i></a>
                             <button onclick='abrirExpediente(${JSON.stringify(p).replace(/'/g, "&#39;")})' class="bg-slate-700 hover:bg-slate-600 text-white p-2 rounded transition-colors shadow" title="Ver Expediente"><i data-lucide="folder-search" class="w-4 h-4"></i></button>
+                            ${(adminUser.rol==='superadmin'||adminUser.rol==='director') ? `<button type="button" class="bg-emerald-700/30 text-emerald-300 p-2 rounded" title="Generar acceso personal para foto" onclick="gestionarAccesoFotoTitular('${p.id}')"><i data-lucide="link" class="w-4 h-4"></i></button><button type="button" class="bg-red-700/20 text-red-300 p-2 rounded" title="Revocar acceso personal para foto" onclick="gestionarAccesoFotoTitular('${p.id}',true)"><i data-lucide="lock" class="w-4 h-4"></i></button>` : ''}
                             ${(adminUser.rol === 'superadmin' || adminUser.rol === 'director' || (adminUser.modulos_permitidos && adminUser.modulos_permitidos.includes('mod-padron'))) ? `<button class="bg-blue-600/20 text-blue-400 p-2 rounded hover:bg-blue-600/40 transition-colors" onclick="abrirModalEdicion('${p.id}')"><i data-lucide="edit" class="w-4 h-4"></i></button>` : ''}
                         </td>
                     </tr>`;
