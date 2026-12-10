@@ -30,4 +30,12 @@ check("voice off",settings({voice_available:false}).voice_available===false);che
 const card=(name,price,unit)=>({querySelector:q=>q==="h3"?{textContent:name}:q===".font-mono"?{textContent:price,nextElementSibling:{textContent:unit}}:null});
 const fixture={querySelectorAll:q=>q.includes("price-card")?[card("Categoría A1","$12.345","ARS / año"),card("Categoría A2","$0","ARS / año")]:[],getElementById:()=>null};
 check("published fee",kb.publishedFees(fixture).a1==="$12.345 ARS por año");check("zero fee not invented",!kb.publishedFees(fixture).a2);check("unknown fee fallback",kb.knowledgeAnswer("fees",{category:"a2"},fixture).includes("No hay"));
+// Additional release checks: ambiguous requirements, profile and current package status.
+for(const [q,want] of [["que comprobante necesito","requirements"],["donde subo el comprobante","requirements"],["comprobante enviado","payment"],["tengo una certificacion en rcp","profile"],["quiero emitir certificados","institution"],["soy auxiliar de enfermeria","profile"]])check(q,api.resolveContext(q,api.freshSession())===want);
+const officialManifest=JSON.parse(fs.readFileSync(path.join(__dirname,"..","assets/iris/white-label/manifest.json"),"utf8"));
+check("manifest has 15 distinct states",new Set(officialManifest.states).size===15);
+check("manifest compatible when approved",visual.validNeutralManifest({...officialManifest,approved:true}));
+const portal=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+if(portal.includes("La consulta pública por DNI todavía no está habilitada")){check("pending input disabled",/id="track-dni" disabled/.test(portal));check("pending button disabled",/disabled[^>]*id="btn-buscar-track"/.test(portal));}
+check("analytics bridge present",portal.includes('window.addEventListener("wl:iris-analytics"'));
 console.log(count+" regression checks passed");
