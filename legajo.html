@@ -625,7 +625,8 @@
 
     <div id="screen-perfil" class="screen">
         <div class="max-w-md mx-auto w-full">
-            <p id="perfil-edicion-aviso" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs mb-4">Podés cargar una nueva foto o solicitar cambios de contacto sin códigos. El registro revisará los cambios antes de incorporarlos a tu legajo.</p>
+            <p id="perfil-edicion-aviso" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs mb-4">Los cambios de contacto requieren revisión. Para actualizar tu foto al instante, activá tu acceso personal una sola vez.</p>
+            <p id="perfil-foto-acceso" class="hidden text-xs bg-blue-50 border border-blue-200 text-blue-900 rounded-xl p-3 mb-3">Activá tu acceso personal desde el enlace que te entrega el registro. Después podrás cambiar tu foto directamente, sin revisión ni códigos.</p>
             <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-center mb-6 flex flex-col items-center">
                 <div class="w-24 h-24 rounded-full border-4 overflow-hidden shadow-lg mb-4 bg-slate-100" style="border-color: var(--wl-secondary)">
                     <img id="perfil-foto-preview" src="" class="w-full h-full object-cover object-top" alt="Tu foto">
@@ -926,7 +927,47 @@
         let currentView = 'front';
         let alumnoActual = null;
         let wlPrivateTracking = new URLSearchParams(location.hash.slice(1)).get('seguimiento_preautorizado') || '';
-        if(wlPrivateTracking)history.replaceState(null,'',location.pathname+location.search);
+        let wlOwnerActivation=new URLSearchParams(location.hash.slice(1)).get('activar_foto')||'';
+        if(wlPrivateTracking||wlOwnerActivation)history.replaceState(null,'',location.pathname+location.search);
+        let wlOwnerPhotoSession=null;
+        function wlOwnerStorageKey(){return 'wl.photo.owner.v1:'+String(window.currentTenantId||'');}
+        function limpiarAccesoFoto(){wlOwnerPhotoSession=null;try{localStorage.removeItem(wlOwnerStorageKey());}catch{}}
+        async function llamarAccesoFoto(op,payload){
+            const {data,error}=await window.db.functions.invoke('wl-legajo-cambios',{body:{tenant:window.currentTenantId,op,...payload}});
+            if(error){let msg='No se pudo completar la operación.';try{const e=await error.context.json();if(e?.error)msg=e.error;}catch{}throw Error(msg);}
+            if(!data?.ok)throw Error(data?.error||'No se pudo completar la operación.');return data;
+        }
+        async function recuperarAccesoFoto(){
+            if(wlOwnerActivation){
+                const token=wlOwnerActivation;wlOwnerActivation='';
+                try{
+                    const data=await llamarAccesoFoto('owner_activate',{token});
+                    wlOwnerPhotoSession={token:data.token,dni:String(data.dni),expires:Date.now()+data.expiresIn*1000};
+                    try{localStorage.setItem(wlOwnerStorageKey(),JSON.stringify(wlOwnerPhotoSession));}catch{}
+                    return wlOwnerPhotoSession.dni;
+                }catch(e){const err=el('login-error');if(err){err.textContent=e.message;safeClass('login-error','remove','hidden');}return '';}
+            }
+            try{
+                const session=JSON.parse(localStorage.getItem(wlOwnerStorageKey())||'null');
+                if(!session||session.expires<=Date.now()||!/^[a-f0-9]{64}$/.test(session.token)){limpiarAccesoFoto();return '';}
+                const data=await llamarAccesoFoto('owner_status',{token:session.token});
+                if(String(data.dni)!==String(session.dni)){limpiarAccesoFoto();return '';}
+                wlOwnerPhotoSession=session;return session.dni;
+            }catch{wlOwnerPhotoSession=null;return '';}
+        }
+        function tieneAccesoFoto(){return !!(alumnoActual&&wlOwnerPhotoSession&&wlOwnerPhotoSession.expires>Date.now()&&String(alumnoActual.dni)===String(wlOwnerPhotoSession.dni));}
+        function puedeCambiarFoto(){
+            if(tieneLegajoPrivado()||tieneAccesoFoto())return true;
+            alert('Para cambiar tu foto sin revisión, activá una sola vez tu acceso personal desde el enlace que te entrega el registro.');return false;
+        }
+        async function guardarFotoTitular(foto){
+            if(!tieneAccesoFoto())throw Error('Activá tu acceso personal.');
+            const dni=String(alumnoActual.dni),token=wlOwnerPhotoSession.token;
+            const data=await llamarAccesoFoto('owner_photo',{dni,token,foto});
+            if(String(alumnoActual?.dni)!==dni||wlOwnerPhotoSession?.token!==token)throw Error('La sesión cambió.');
+            for(const c of carnetsDisponibles)if(String(c.dni)===dni)c.foto_perfil_url=data.photoUrl;
+            alumnoActual.foto_perfil_url=data.photoUrl;
+        }
         // Keep the verified capability only in this tab and tenant, for a short session.
         const WL_LEGAJO_SESSION_MS=30*60*1000;
         function wlLegajoSessionKey(){return 'wl.legajo.private.v1:'+String(window.currentTenantId||'');}
@@ -1063,10 +1104,10 @@
             await cargarDescripcionesCategoriasLegajo();
             if(!wlPrivateTracking)wlPrivateTracking=recuperarLegajoPrivado();
             if(wlPrivateTracking){await abrirLegajoPrivado();return;}
-            const savedDni = null; localStorage.removeItem('session_dni');
+            const savedDni = await recuperarAccesoFoto(); localStorage.removeItem('session_dni');
             if (savedDni && el('input-dni')) {
                 el('input-dni').value = savedDni;
-                ingresar();
+                await ingresar();
             }
             // INYECCIÓN: recuperar diploma post-pago si volvimos con ?pago=success
             try { await procesarDiplomaPendientePostPago(); } catch(e) { console.warn(e); }
@@ -1290,6 +1331,7 @@
             cancelarRecorte();
             detenerCamaraLegajo();
             limpiarLegajoPrivado();
+            limpiarAccesoFoto();
             wlPrivateTracking='';
             alumnoActual = null;
             carnetsDisponibles = [];
@@ -1370,7 +1412,7 @@
         }
 
         function cambiarPantallaLogin(screenId) {
-            if(screenId==='screen-foto'&&!puedeEditarPerfil())return;
+            if(screenId==='screen-foto'&&!puedeCambiarFoto())return;
             document.body.classList.toggle('wl-photo-open',screenId==='screen-foto');
             detenerCamaraLegajo();
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -1410,7 +1452,8 @@
             if(tabId === 'wallet') cambiarVista('front');
             if(tabId === 'perfil' && alumnoActual) {
                 if(el('perfil-foto-preview')) el('perfil-foto-preview').src = alumnoActual.foto_perfil_url || `https://ui-avatars.com/api/?name=${encodeURIComponent((alumnoActual.nombres||'')+' '+(alumnoActual.apellidos||''))}&background=d4af37&color=0f172a`;
-                if(el('perfil-edicion-aviso')) el('perfil-edicion-aviso').classList.toggle('hidden',tieneLegajoPrivado());
+                if(el('perfil-edicion-aviso')){el('perfil-edicion-aviso').classList.toggle('hidden',tieneLegajoPrivado());el('perfil-edicion-aviso').textContent=tieneAccesoFoto()?'Tu fotografía se actualiza al instante. Los cambios de contacto requieren revisión.':'Los cambios de contacto requieren revisión.';}
+                if(el('perfil-foto-acceso'))el('perfil-foto-acceso').classList.toggle('hidden',tieneLegajoPrivado()||tieneAccesoFoto());
                 if(el('perfil-telefono')) el('perfil-telefono').value = alumnoActual.telefono || '';
                 if(el('perfil-email')) el('perfil-email').value = alumnoActual.email || '';
                 if(el('perfil-provincia')) el('perfil-provincia').value = alumnoActual.provincia_laboral || '';
@@ -1991,7 +2034,7 @@
         }
 
         async function procesarYSubirRecorte() {
-            if (!puedeEditarPerfil() || !cropperInstance) return;
+            if (!puedeCambiarFoto() || !cropperInstance) return;
             
             const btn = el('btn-guardar-recorte');
             if(!btn) return;
@@ -2012,8 +2055,9 @@
                             await iniciarWallet();
                             alert("Foto de perfil actualizada con éxito.");
                         }else{
-                            await solicitarCambioLegajo('photo',{foto});
-                            alert("Foto recibida. Se incorporará a tu credencial después de la revisión del registro.");
+                            await guardarFotoTitular(foto);
+                            renderizarCarnet('front');
+                            alert("Foto de perfil actualizada con éxito.");
                         }
                         cancelarRecorte();
                         switchNavTab('perfil');
