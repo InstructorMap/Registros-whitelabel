@@ -84,7 +84,7 @@ async function loadIrisResponses(key,note,root){
  const current=()=>session===seq&&request===irisSeq&&snapshot&&key===el("iris-project").value&&root.isConnected;
  note.textContent="Consultando respuestas registradas…";
  try{const x=await commercialRpc("list",key);if(!current())return;
- if(x.state!=="ready"&&!Array.isArray(x.items)){note.textContent="Conector comercial no disponible.";return;}
+ if(x.state==="blocked"||!Array.isArray(x.items)){note.textContent="Conector comercial no disponible.";return;}
  const rows=Array.isArray(x.items)?x.items:[];note.textContent=rows.length+" respuestas institucionales registradas · hasta 100 visibles. No incluye mensajes externos sin integrar.";
  root.replaceChildren();if(!rows.length)line(root,"No hay respuestas institucionales registradas. Los borradores no son conversaciones.");
  for(const row of rows)root.append(commercialCard(row,key,x.rates_available,"iris"));
