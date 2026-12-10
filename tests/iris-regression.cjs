@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(__dirname,"..","wl-iris-web-v1.js"),"utf8
 new Function(source);
 function extract(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);if(a<0||b<0)throw Error("Missing test boundary: "+start);return source.slice(a,b);}
 const categories={a1:"A1",a2:"A2",a3:"A3",a4:"A4"};
-const api=new Function("const categories="+JSON.stringify(categories)+";const answers={};"+extract("function classify(q)","Object.assign(answers,{")+";return {freshSession,advanceSession,resolveContext};")();
+const api=new Function("const categories="+JSON.stringify(categories)+";const answers={};"+extract("function classify(q)","Object.assign(answers,{")+";return {freshSession,advanceSession,resolveContext,prepareContext};")();
 const states=["bienvenida","reposo","escuchando","pensando","respondiendo","orientando","credencial","documentacion","invitando","celebrando","preocupacion","despedida","confirmacion","advertencia","agradecimiento"];
 const visual=new Function("const visualStates=new Set("+JSON.stringify(states.slice(0,12))+");const neutralStates="+JSON.stringify(states)+";"+extract("function validNeutralManifest(","async function approvedNeutralPack")+";return {validNeutralManifest,reactionFor};")();
 const packSelector=new Function(extract("function selectVisualPack(","async function approvedNeutralPack")+";return selectVisualPack;")();
@@ -60,5 +60,17 @@ check("institutional payment retains audience",api.advanceSession(api.freshSessi
 check("individual payment switches audience",api.advanceSession(institutionalSession,"individual-payment-methods").audience==="individual");
 check("approved pack in main",officialManifest.approved===true&&officialManifest.version===2);
 check("consented analytics",portal.includes('localStorage.getItem(key)!=="yes"'));
+
+
+// IRIS 8.4 — contextual comparisons and privacy.
+for(const [q,want] of [["¿Qué diferencia hay entre A1 y A2?","compare-categories"],["cuanto cuesta A 2 y A3","fees"],["ya tenemos QR","institution-existing"],["mi dni es 12345678","private-input"],["mi correo es persona@example.com","private-input"],["¿Qué categoría A 2?","a2"],["DNI 12.345.678","private-input"]])check(q,api.resolveContext(q,api.freshSession())===want);
+const compared=api.prepareContext("cuanto cuesta a 2 y a3",api.freshSession(),"fees");
+check("multiple categories retained",compared.compareCategories.join(",")==="a2,a3");
+check("reset clears comparison",api.advanceSession(compared,"home").compareCategories.length===0);
+check("switch category clears comparison",api.advanceSession(compared,"a1").compareCategories.length===0);
+check("private input does not replace context",api.advanceSession(api.advanceSession(api.freshSession(),"a2"),"private-input").topic==="a2");
+const feeFixture={querySelectorAll:q=>q.includes("price-card")?[card("Categoría A1","$12.345","ARS / año"),card("Categoría A2","$8.000","ARS / año"),card("Categoría A3","$6.000","ARS / año")]:[],getElementById:()=>null};
+const quote=kb.knowledgeAnswer("fees",compared,feeFixture);
+check("comparison only requested published fees",quote.includes("A2: $8.000")&&quote.includes("A3: $6.000")&&!quote.includes("A1:"));
 
 console.log(count+" regression checks passed");
