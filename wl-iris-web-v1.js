@@ -102,6 +102,8 @@ function classify(q){
   if(/borrar.*datos|eliminar.*datos|cancel|dar.*baja|privacidad|datos personales/.test(q))return "privacy";
   if(/validez|legal|obligatori|habilita|registro.*oficial|aval.*oficial/.test(q))return "legal";
   if(/no (quiero|deseo|me interesa).*matricul/.test(q))return "objection";
+  if(/muy caro|demasiado caro|no (me alcanza|puedo pagar)|se me hace caro|fuera de mi presupuesto/.test(q))return "price-objection";
+  if(/^(y )?(como|donde) (pago|abono)$|como (puedo )?(pagar|abonar)|medios? de pago|formas? de pago|aceptan (tarjeta|transferencia|mercado pago)|pagar (con|en) (tarjeta|transferencia|cuotas)/.test(q))return "payment-methods";
   if(/renov|renuev|vencid|caduc/.test(q))return "renewal";
   if(/perdi|extravi|duplicado|reimpres|no (puedo|logro) (acceder|abrir|ver).*credencial/.test(q))return "replacement";
   if(/ya.*pag|pague|pago.*(realiz|confirm)|comprobante.*(envi|valid|recib|perdi|rechaz)/.test(q))return "payment";
@@ -111,9 +113,9 @@ function classify(q){
   if(/descuento|promocion|oferta|bonific|beca/.test(q))return "promotions";
   if(/beneficio|ventaja|que.*(recibo|obtengo)|para que.*matricul/.test(q))return "benefits";
   if(/arancel|precio|cuanto.*(cuesta|sale|vale)|costo|\bpag[oa]\b|cuotas|valor/.test(q))return "fees";
-  if(/verific|validar/.test(q))return "verify";
+  if(/verific|validar|comprobar.*(credencial|certific|matricula)/.test(q))return "verify";
   if(/contact|whatsapp|humano|persona|equipo|\basesor(?:a)?\b/.test(q))return "human";
-  if(/instituto|convenio|egresados|certificados.*qr|plataforma|emitir.*certific|digitaliz.*certific|gestion.*certific/.test(q))return "institution";
+  if(/instituto|academia|capacitador|convenio|egresados|certificados.*qr|plataforma|emitir.*certific|digitaliz.*certific|gestion.*certific|diplomas digitales|certificar.*alumnos/.test(q))return "institution";
   if(cat)return cat[0];
   if(/instructor|formador|doy cursos|dict[oae].*curso/.test(q))return "instructor";
   if(/paramedic|enfermer|auxiliar|estudi|tecnico|profesion|hice.*curso|diplomad|licenciad|tengo.*certificaci/.test(q))return "profile";
@@ -139,14 +141,19 @@ function resolveContext(q,session){
  if(/^(si|dale|bueno|ok|de acuerdo|perfecto|claro|me interesa|quiero saber mas)$/.test(text))return "affirm";
  if(/^(no|no gracias|ahora no|por ahora no)$/.test(text))return "decline";
  const direct=classify(text);
- const explicitInstitution=/institut|academia|capacitador|certificados|egresados|convenio|plataforma/.test(text);
+ const explicitInstitution=/institut|academia|capacitador|egresados|convenio|plataforma|emitir.*certific|certific.*alumnos|mis alumnos|mis cursos/.test(text);
  const explicitIndividual=/mi matricula|matricularme|mi credencial|mi categoria|mi inscripcion|mi tramite|mi expediente|\ba[1-4]\b/.test(text);
  const institutional=!explicitIndividual&&(explicitInstitution||session.audience==="institucional");
- if(direct==="fees"&&institutional)return "institution-fees";
+ if(direct==="renewal"&&/cuanto|precio|arancel|costo|valor|sale|cuesta/.test(text))return "renewal-fees";
+  if(direct==="price-objection"&&institutional)return "institution-price-objection";
+  if(direct==="fees"&&institutional)return "institution-fees";
  if(direct==="fees"&&explicitIndividual&&session.audience==="institucional")return "individual-fees";
- if(direct==="fees"&&["renewal","renewal-fees"].includes(session.topic)&&!explicitInstitution)return "renewal-fees";
+ if(direct==="fees"&&["renewal","renewal-fees"].includes(session.topic)&&!explicitInstitution&&!/matricularme|inscri|alta nueva/.test(text))return "renewal-fees";
  if(["individual","requirements"].includes(direct)&&institutional&&/requisit|document|necesito/.test(text))return "institution-requirements";
  if(direct!=="unrecognized")return direct;
+  if(/^(y )?(que papeles|que tengo que llevar|que tengo que subir|que debo adjuntar)$/.test(text))return institutional?"institution-requirements":"requirements";
+  if(/^(y )?(puedo hacerlo online|es a distancia|tengo que ir|es presencial)$/.test(text))return "modality";
+  if(/^(y )?(como pago|donde pago|como abono|donde abono)$/.test(text))return "payment-methods";
  if(/^(y )?(cuanto|cuanto es|cuanto sale|cuanto cuesta|el precio|el valor|que precio|y el costo)$/.test(text)){
   if(institutional)return "institution-fees";
   return ["renewal","renewal-fees"].includes(session.topic)?"renewal-fees":"fees";
@@ -167,6 +174,7 @@ function contextAnswer(key,session){
  const cat=session.category;
  const category=cat?cat.toUpperCase():"";
  if(key==="individual-fees")return answers.fees;
+  if(key==="payment-methods"&&session.audience==="institucional")return {text:"Los medios de pago y las condiciones del programa institucional se confirman con el equipo. No envíes datos bancarios por este chat.",choices:[["human","Consultar condiciones"],["institution","Ver programa"]]};
  if(key==="fees"&&cat)return {text:"Estás consultando por la categoría "+category+". Te muestro los aranceles oficiales vigentes; el importe y la categoría aplicables deben verificarse antes de iniciar el trámite.",choices:[["fees-route","Ver aranceles oficiales"],[cat,"Revisar categoría "+category],["orientation-"+cat,"Solicitar orientación"]]};
  if(key==="next-steps")return {text:category?"Si querés continuar con la categoría "+category+", revisá su descripción oficial y los requisitos del formulario. La selección no implica aprobación.":"Podés comparar las categorías oficiales o solicitar orientación antes de iniciar el trámite.",choices:[["individual","Comparar categorías"],["enroll","Ver formulario"],["orientation","Solicitar orientación"]]};
  if(key==="affirm"||key==="resume"){
@@ -182,7 +190,11 @@ Object.assign(answers,{
  "institution-fees":{text:"Si consultás por un instituto o capacitador, las condiciones del programa se revisan según la actividad y los servicios solicitados. No puedo aplicar un arancel de matrícula individual a una institución ni confirmar un presupuesto sin evaluación.",choices:[["institution-program","Ver programa"],["institution-form","Solicitar información institucional"],["human","Hablar con el equipo"]]},
  "institution-requirements":{text:"Para avanzar como capacitador podés revisar el programa institucional y completar su formulario oficial. El equipo evaluará tu actividad y las opciones compatibles con tu sistema actual.",choices:[["institution-program","Ver programa"],["institution-form","Solicitar orientación institucional"]]},
  "renewal-fees":{text:"Para una renovación, verificá las condiciones y aranceles vigentes con el registro. No puedo confirmar automáticamente el importe de renovación ni el vencimiento de una credencial.",choices:[["fees-route","Consultar aranceles"],["human","Consultar renovación"]]},
- clarify:{text:"¿Te referís a una matriculación individual, a un trámite ya iniciado o al programa para capacitadores?",choices:[["individual","Matriculación"],["tracking","Trámite iniciado"],["institution","Programa institucional"]]},
+ "payment-methods":{text:"Revisá los medios de pago disponibles en el formulario oficial antes de abonar. No puedo confirmar cuotas ni recibir pagos en este chat.",choices:[["enroll","Abrir formulario oficial"],["fees","Consultar aranceles"],["human","Consultar medios de pago"]]},
+  "price-objection":{text:"Entiendo. No hace falta decidir ahora. Podés revisar los aranceles publicados y consultar si existe un convenio aplicable; no puedo prometer descuentos.",choices:[["fees","Ver aranceles"],["promotions","Consultar convenios"],["human","Hablar con el equipo"]]},
+  "institution-price-objection":{text:"Podés consultar opciones acordes a tu actividad y a los servicios que realmente necesitás. No voy a comprometerte con un presupuesto ni una contratación.",choices:[["institution","Revisar programa"],["human","Consultar al equipo"]]},
+  modality:{text:"La web permite consultar información y acceder al formulario oficial. El registro debe confirmar si tu trámite requiere alguna instancia presencial o documentación adicional.",choices:[["enroll","Ver formulario"],["human","Consultar modalidad"]]},
+  clarify:{text:"¿Te referís a una matriculación individual, a un trámite ya iniciado o al programa para capacitadores?",choices:[["individual","Matriculación"],["tracking","Trámite iniciado"],["institution","Programa institucional"]]},
  decline:{text:"De acuerdo. No voy a iniciar ningún trámite. Si querés, podés consultar otro tema.",choices:[["home","Nueva consulta"],["human","Hablar con el equipo"]]},
  resume:{text:"Retomemos tu orientación.",choices:[]},affirm:{text:"Elegí cómo continuar.",choices:[]},
  "next-steps":{text:"Revisá las opciones oficiales para continuar.",choices:[["individual","Comparar categorías"],["orientation","Solicitar orientación"]]}
@@ -191,9 +203,11 @@ function preferredVoice(voices){
  const es=voices.filter(v=>/^es(?:[-_]|$)/i.test(v.lang||""));
  const feminine=v=>/female|mujer|femenin|paulina|monica|m[oó]nica|luciana|helena|laura|sabina|elvira|sofia|sofía|valentina/i.test(v.name||"");
  const ar=v=>/^es[-_]AR$/i.test(v.lang||"");
- return es.find(v=>ar(v)&&feminine(v))||es.find(feminine)||es.find(ar)||es.find(v=>v.localService)||es[0]||null;
+ const latam=v=>/^es[-_](?:419|MX|UY|CL|CO|PE|US)$/i.test(v.lang||"");
+ return es.find(v=>ar(v)&&feminine(v))||es.find(v=>latam(v)&&feminine(v))||es.find(ar)||es.find(feminine)||es.find(v=>v.localService)||es[0]||null;
 }
-const guidanceTargets={
+function spokenText(text){return String(text).replace(/\bA([1-4])\b/g,"A $1").replace(/\bDNI\b/g,"D N I").replace(/\bQR\b/g,"cu erre").replace(/\bARS\b/g,"pesos argentinos").replace(/•\s*/g,"").replace(/\n+/g,". ").slice(0,2400);}
+ const guidanceTargets={
  "seccion-categorias":{target:"#seccion-categorias",text:"Compará las categorías y sus requisitos oficiales."},
  "seccion-institucional":{target:"#seccion-institucional",text:"Acá podés consultar la información institucional del registro."},
  "seccion-tracking":{target:"#tracking-dni-status",text:"La consulta por DNI todavía no está habilitada. Si ya tenés un código privado, abrí la opción alternativa; si no, contactá al registro."},
@@ -355,9 +369,9 @@ async function init(){
  function speakResponse(text,state="respondiendo",manual=false){
   if(!canSpeak||(!voiceEnabled&&!manual)||!dialog.open||document.hidden)return;
   stopListening();stopSpeech();const token=speechGeneration;
-  const u=new SpeechSynthesisUtterance(String(text).slice(0,1800));utterance=u;
+  const u=new SpeechSynthesisUtterance(spokenText(text));utterance=u;
   const selected=preferredVoice(synthesis.getVoices());if(selected)u.voice=selected;
-  u.lang=selected?.lang||"es-AR";u.rate=.95;u.pitch=1.05;
+  u.lang=selected?.lang||"es-AR";u.rate=.96;u.pitch=1.02;
   u.onstart=()=>{if(token===speechGeneration&&dialog.open&&!document.hidden)setVisual("respondiendo");};
   u.onend=()=>{if(token===speechGeneration){utterance=null;if(dialog.open)setVisual("reposo");}};
   u.onerror=()=>{if(token===speechGeneration){utterance=null;voiceStatus.textContent="No se pudo reproducir la voz. La respuesta sigue disponible por escrito.";if(dialog.open)setVisual("reposo");}};
@@ -437,7 +451,7 @@ async function init(){
   const item=contextAnswer(key,session);
   contextHint.textContent=session.topic==="home"?"Nueva orientación":session.audience==="institucional"?"Orientación a capacitadores":currentCategory?"Consulta de categoría "+currentCategory.toUpperCase():"Orientación en curso";
   reply.textContent=categories[key]?(categoryInfo(key)||"La descripción oficial no está disponible en este momento. Consultá al registro.")+"\n\nLa categoría definitiva depende de la evaluación documental.":(knowledgeAnswer(key,session)||item.text);options.replaceChildren();
-  const state=key==="affirm"?"confirmacion":key==="farewell"?"agradecimiento":["privacy","replacement","payment"].includes(key)?"advertencia":key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"||key==="benefits"?"credencial":categories[key]||key==="individual"||key==="requirements"?"documentacion":["fees","individual-fees","institution-fees","renewal-fees","tracking","next-steps","institution-requirements","resume"].includes(key)?"orientando":key==="unrecognized"?"preocupacion":"respondiendo";
+  const state=key==="affirm"?"confirmacion":key==="farewell"?"agradecimiento":["privacy","replacement","payment","price-objection","institution-price-objection"].includes(key)?"advertencia":key==="home"?"bienvenida":key==="institution"||key==="instructor"?"invitando":key==="verify"||key==="benefits"?"credencial":categories[key]||key==="individual"||key==="requirements"?"documentacion":["fees","individual-fees","institution-fees","renewal-fees","tracking","next-steps","institution-requirements","resume","payment-methods","modality"].includes(key)?"orientando":key==="unrecognized"?"preocupacion":"respondiendo";
   setVisual(state,4200);if(dialog.open)speakResponse(reply.textContent,state);
   for(const [id,originalLabel] of item.choices){
    const label=categories[id]?categoryLabel(id):originalLabel;
