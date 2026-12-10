@@ -37,8 +37,13 @@ Deno.serve(async(req:Request)=>{
     if(typeof foto!=="string"||foto.length>2800000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto))return respond({error:"Fotografía JPEG inválida o demasiado grande"},400);
     let bytes:Uint8Array;try{bytes=Uint8Array.from(atob(foto.split(",")[1]),c=>c.charCodeAt(0));}catch{return respond({error:"Fotografía inválida"},400);}
     if(bytes.length<4||bytes.length>2000000||bytes[0]!==255||bytes[1]!==216||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)return respond({error:"Fotografía JPEG inválida"},400);
-    uploaded=tenant+"/perfil-"+crypto.randomUUID()+"/foto.jpg";
-    const up=await fetch(url+"/storage/v1/object/wl-preaut-docs/"+uploaded,{method:"POST",headers:{...auth,"Content-Type":"image/jpeg","x-upsert":"false"},body:bytes});
+    const dni=String(rows[0]?.dni||"");
+    if(!/^\d{7,9}$/.test(dni)||rows.some((row:any)=>String(row.dni)!==dni))return respond({error:"Legajo inválido"},403);
+    const keyResult=await fetch(url+"/rest/v1/rpc/wl_legajo_photo_object",{method:"POST",headers:auth,body:JSON.stringify({p_tenant:tenant,p_dni:dni})});
+    const objectId=keyResult.ok?await keyResult.json():null;
+    if(typeof objectId!=="string"||!/^[0-9a-f-]{36}$/.test(objectId))return respond({error:"No se pudo identificar la foto del titular"},409);
+    uploaded=tenant+"/perfil-canonical-"+objectId+"/foto.jpg";
+    const up=await fetch(url+"/storage/v1/object/wl-preaut-docs/"+uploaded,{method:"POST",headers:{...auth,"Content-Type":"image/jpeg","x-upsert":"true","cache-control":"max-age=60"},body:bytes});
     if(!up.ok)return respond({error:"No se pudo guardar la fotografía"},503);
     patch.foto_perfil_url="wl-preaut-docs/"+uploaded;
    }
@@ -64,7 +69,11 @@ Deno.serve(async(req:Request)=>{
     let diplomas=row.diplomas_urls;if(typeof diplomas==="string"){try{diplomas=JSON.parse(diplomas);}catch{diplomas=[];}}if(!Array.isArray(diplomas))diplomas=[];
     const documents=await Promise.all(diplomas.map(sign));
     const approvedPrefix=url+"/storage/v1/object/public/renmcycf-media/legajo/"+tenant+"/";
-    const approvedPhoto=typeof row.foto_perfil_url==="string"&&row.foto_perfil_url.startsWith(approvedPrefix)&&/^[0-9a-f-]{36}\.jpg$/.test(row.foto_perfil_url.slice(approvedPrefix.length))?row.foto_perfil_url:null;
+    const canonicalPrefix=url+"/storage/v1/object/public/renmcycf-media/legajo-canonical/"+tenant+"/";
+    const approvedPhoto=typeof row.foto_perfil_url==="string"&&(
+      (row.foto_perfil_url.startsWith(approvedPrefix)&&/^[0-9a-f-]{36}\.jpg$/.test(row.foto_perfil_url.slice(approvedPrefix.length)))||
+      (row.foto_perfil_url.startsWith(canonicalPrefix)&&/^[0-9a-f-]{36}\.jpg\?v=[0-9a-f-]{36}$/.test(row.foto_perfil_url.slice(canonicalPrefix.length)))
+    )?row.foto_perfil_url:null;
     return {...row,foto_perfil_url:approvedPhoto||await sign(row.foto_perfil_url),diploma_url:documents.find(Boolean)||await sign(row.diploma_url),diplomas_urls:documents.filter(Boolean),dni_frente_url:null,dni_dorso_url:null};
   }));
   return respond({carnets:result});
