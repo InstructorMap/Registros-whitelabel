@@ -58,14 +58,6 @@ function publishedBenefits(doc=document){
 }
 function publishedKnowledge(doc=document){return {fees:publishedFees(doc),requirements:publishedRequirements(doc),benefits:publishedBenefits(doc),categories:Object.fromEntries(Object.keys(categories).map(k=>[k,categoryInfo(k)]))};}
 function contactHref(id){const el=document.getElementById(id);const raw=el?.getAttribute("href");if(!el||el.hidden||el.style.display==="none"||!raw||raw==="#")return null;try{const u=new URL(raw,location.href);if(id==="float-wpp"){if(u.protocol!=="https:"||!["wa.me","api.whatsapp.com","web.whatsapp.com"].includes(u.hostname))return null;const phone=u.hostname==="wa.me"?u.pathname.replace(/^\//,""):u.searchParams.get("phone");return /^\+?\d{7,15}$/.test(phone||"")?u.href:null;}if(id==="float-mail")return u.protocol==="mailto:"&&u.pathname.includes("@")?u.href:null;return u.protocol==="https:"?u.href:null;}catch{return null;}}
-function preferredVoice(voices){
- const es=voices.filter(v=>/^es(?:[-_]|$)/i.test(v.lang||""));
- const feminine=v=>/female|mujer|femenin|paulina|monica|m[oó]nica|luciana|helena|laura|sabina|elvira|sofia|sofía|valentina/i.test(v.name||"");
- const ar=v=>/^es[-_]AR$/i.test(v.lang||"");
- const latam=v=>/^es[-_](?:419|MX|UY|CL|CO|PE|US)$/i.test(v.lang||"");
- return es.find(v=>ar(v)&&feminine(v))||es.find(v=>latam(v)&&feminine(v))||es.find(ar)||es.find(feminine)||es.find(v=>v.localService)||es[0]||null;
-}
-function spokenText(text){return String(text).replace(/\bA([1-4])\b/g,"A $1").replace(/\bDNI\b/g,"D N I").replace(/\bQR\b/g,"cu erre").replace(/\bARS\b/g,"pesos argentinos").replace(/•\s*/g,"").replace(/\n+/g,". ").slice(0,2400);}
  const guidanceTargets={
  "seccion-categorias":{target:"#seccion-categorias",text:"Compará las categorías y sus requisitos oficiales."},
  "seccion-institucional":{target:"#seccion-institucional",text:"Acá podés consultar la información institucional del registro."},
@@ -191,59 +183,29 @@ async function init(){
  function setVisual(state,settle=0){state=reactionFor(state,!profile.neutral);clearTimeout(visualTimer);visualTimer=0;visualState=state;visualStatus.textContent=labels[state];refreshVisual();if(settle)visualTimer=setTimeout(()=>setVisual("reposo"),settle);}
  character.onload=()=>{if(!motion.matches&&!document.hidden){character.classList.remove("iris-arrival");void character.offsetWidth;character.classList.add("iris-arrival");}};
  character.onerror=()=>{if(character.src!==asset("avatar")){character.classList.remove("iris-arrival");character.src=asset("avatar");}else character.hidden=true;};motion.addEventListener?.("change",()=>{if(dialog.open)refreshVisual();});document.addEventListener("visibilitychange",()=>{if(dialog.open)refreshVisual();});
- field.addEventListener("input",()=>{stopSpeech();setVisual(field.value.trim()?"escuchando":"reposo");});
- const voiceTools=element("div","iris-voice-tools"),mic=element("button","iris-choice","🎙 Hablar"),voice=element("button","iris-choice","🔈 Activar voz"),repeat=element("button","iris-choice","Escuchar respuesta"),voiceStatus=element("p","iris-note");
- for(const b of [mic,voice,repeat])b.type="button";
- mic.setAttribute("aria-pressed","false");voice.setAttribute("aria-pressed","false");voiceStatus.setAttribute("role","status");voiceTools.append(mic,voice,repeat);
+ field.addEventListener("input",()=>{voiceController?.stop();setVisual(field.value.trim()?"escuchando":"reposo");});
+ const voiceTools=element("div","iris-voice-tools"),mic=element("button","iris-choice","🎙 Hablar"),voiceStatus=element("p","iris-note");
+ mic.type="button";mic.setAttribute("aria-pressed","false");voiceStatus.setAttribute("role","status");voiceTools.append(mic);
  const suggestionPreference=element("button","iris-preferences","Desactivar sugerencias de IRIS");suggestionPreference.type="button";suggestionPreference.setAttribute("aria-pressed","false");suggestionPreference.hidden=!settings.proactive||settings.max_suggestions===0;
  body.append(visual,contextHint,reply,voiceTools,voiceStatus,question,options,suggestionPreference,element("p","iris-note","Asistente automatizado. Recuerda únicamente el tema y la categoría consultada mientras esta página esté abierta. No conserva mensajes ni solicita datos personales. Podés reiniciar la orientación en cualquier momento."));
  dialog.append(head,body);document.body.append(launch,dialog);
  let currentCategory="",context="general",queryTimer=0,closeTimer=0,session=freshSession();
- const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
- const synthesis=window.speechSynthesis;
- const canListen=settings.voice_available&&!!Recognition&&window.isSecureContext;
- const canSpeak=settings.voice_available&&!!synthesis&&typeof window.SpeechSynthesisUtterance==="function";
- let recognition=null,listening=false,voiceEnabled=false,speechGeneration=0,utterance=null;
- mic.hidden=!canListen;voice.hidden=!canSpeak;repeat.hidden=!canSpeak;
- voiceStatus.textContent=!settings.voice_available?"La orientación está disponible por escrito.":canListen?"El micrófono es opcional. El navegador puede procesar el audio en línea. No dictes datos personales.":"Podés escribir tu consulta. El micrófono no está disponible en este navegador.";
- function stopListening(){
-  const active=recognition;recognition=null;listening=false;mic.setAttribute("aria-pressed","false");mic.textContent="🎙 Hablar";
-  if(active)try{active.abort();}catch{}
- }
- function stopSpeech(){
-  speechGeneration++;if(utterance&&canSpeak)try{synthesis.cancel();}catch{}
-  utterance=null;
- }
- function speakResponse(text,state="respondiendo",manual=false){
-  if(!canSpeak||(!voiceEnabled&&!manual)||!dialog.open||document.hidden)return;
-  stopListening();stopSpeech();const token=speechGeneration;
-  const u=new SpeechSynthesisUtterance(spokenText(text));utterance=u;
-  const selected=preferredVoice(synthesis.getVoices());if(selected)u.voice=selected;
-  u.lang=selected?.lang||"es-AR";u.rate=.96;u.pitch=1.02;
-  u.onstart=()=>{if(token===speechGeneration&&dialog.open&&!document.hidden)setVisual("respondiendo");};
-  u.onend=()=>{if(token===speechGeneration){utterance=null;if(dialog.open)setVisual("reposo");}};
-  u.onerror=()=>{if(token===speechGeneration){utterance=null;voiceStatus.textContent="No se pudo reproducir la voz. La respuesta sigue disponible por escrito.";if(dialog.open)setVisual("reposo");}};
-  try{synthesis.speak(u);}catch{utterance=null;voiceStatus.textContent="La voz no está disponible en este dispositivo.";if(dialog.open)setVisual(state,4200);}
- }
- voice.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;voice.setAttribute("aria-pressed",String(voiceEnabled));voice.textContent=voiceEnabled?"🔇 Silenciar voz":"🔈 Activar voz";if(voiceEnabled)speakResponse(reply.textContent,visualState,true);else{stopSpeech();setVisual("reposo");}});
- repeat.addEventListener("click",()=>speakResponse(reply.textContent,visualState,true));
- mic.addEventListener("click",()=>{
-  if(!canListen||!dialog.open||queryTimer||closeTimer)return;
-  if(listening){stopListening();setVisual("reposo");voiceStatus.textContent="Micrófono detenido.";return;}
-  if(!window.confirm("El reconocimiento de voz puede enviar audio al servicio de tu navegador. No dictes DNI, contraseñas ni otros datos personales. ¿Querés activar el micrófono para esta consulta?"))return;
-  stopSpeech();stopListening();
-  let rec;try{rec=new Recognition();}catch{voiceStatus.textContent="No se pudo iniciar el micrófono. Escribí tu consulta.";return;}
-  recognition=rec;rec.lang="es-AR";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
-  listening=true;mic.textContent="Detener micrófono";mic.setAttribute("aria-pressed","true");setVisual("escuchando");voiceStatus.textContent="Escuchando…";
-  rec.onresult=e=>{if(recognition!==rec||!dialog.open)return;const transcript=e.results?.[0]?.[0]?.transcript;if(typeof transcript==="string"){field.value=transcript.slice(0,160);voiceStatus.textContent="Revisá el texto reconocido y presioná Consultar.";field.focus();}};
-  rec.onerror=e=>{if(recognition!==rec)return;voiceStatus.textContent=e.error==="not-allowed"?"Permiso de micrófono no concedido. Podés escribir tu consulta.":"No se pudo reconocer la voz. Podés intentar nuevamente o escribir.";};
-  rec.onend=()=>{if(recognition!==rec)return;recognition=null;listening=false;mic.textContent="🎙 Hablar";mic.setAttribute("aria-pressed","false");if(dialog.open)setVisual(field.value.trim()?"escuchando":"reposo");if(voiceStatus.textContent==="Escuchando…")voiceStatus.textContent="Micrófono detenido.";};
-  try{rec.start();}catch{stopListening();setVisual("reposo");voiceStatus.textContent="No se pudo iniciar el reconocimiento. Usá el texto.";}
+ const voiceController=globalThis.IRISVoice?.create({
+ enabled:settings.voice_available,
+ isActive:()=>dialog.open&&!closeTimer,
+ onState:({active,state,message})=>{mic.textContent=active?"Volver a escribir":"🎙 Hablar";mic.setAttribute("aria-pressed",String(active));voiceStatus.textContent=message;if(state==="listening")setVisual("escuchando");else if(state==="speaking")setVisual("respondiendo");else if(state==="thinking")setVisual("pensando");else if(state==="idle"||state==="waiting")setVisual("reposo");},
+ onTranscript:text=>submitQuery(text,true)
  });
- document.addEventListener("visibilitychange",()=>{if(document.hidden){stopListening();stopSpeech();if(dialog.open&&!queryTimer&&!closeTimer)setVisual(field.value.trim()?"escuchando":"reposo");}});
- window.addEventListener("pagehide",()=>{stopListening();stopSpeech();});
+ mic.hidden=!voiceController?.available;
+ voiceStatus.textContent=voiceController?.available?"Elegí Hablar para conversar ida y vuelta, o escribí tu consulta.":"La orientación escrita está disponible. La conversación por voz requiere un navegador compatible.";
+ function stopListening(){voiceController?.pause();}
+ function stopSpeech(){voiceController?.pause();}
+ function speakResponse(text){voiceController?.speak(text);}
+ mic.addEventListener("click",()=>{if(!voiceController?.available||!dialog.open)return;if(voiceController.isActive()){voiceController.stop();return;}if(queryTimer||closeTimer)return;if(!window.confirm("El navegador puede procesar audio y texto mediante sus servicios de voz. No compartas DNI, contraseñas ni datos personales. IRIS volverá a escuchar después de responder, hasta que elijas Volver a escribir o cierres el chat. ¿Iniciar conversación?"))return;voiceController.start();});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)voiceController?.stop();});
+ window.addEventListener("pagehide",()=>voiceController?.stop());
  function cancelQuery(){clearTimeout(queryTimer);queryTimer=0;ask.disabled=false;field.readOnly=false;}
- function closeDialog(){stopListening();stopSpeech();cancelQuery();clearTimeout(closeTimer);closeTimer=0;if(dialog.open)dialog.close();}
+ function closeDialog(){voiceController?.stop();cancelQuery();clearTimeout(closeTimer);closeTimer=0;if(dialog.open)dialog.close();}
  let guideTimer=0,guideTarget=null,guideFrame=0;
  function clearGuide(){cancelAnimationFrame(guideFrame);clearTimeout(guideTimer);guideTarget?.classList.remove("wl-iris-guided");guideTarget=null;document.getElementById("wl-iris-guide")?.remove();}
  function navigate(id,selector){
@@ -285,13 +247,13 @@ async function init(){
   render(key);
  }
 
- question.addEventListener("submit",e=>{
-  e.preventDefault();if(queryTimer||closeTimer)return;stopListening();stopSpeech();
-  const q=field.value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();if(!q)return;
+ function submitQuery(raw,fromVoice=false){
+  if(queryTimer||closeTimer||!dialog.open)return;if(!fromVoice)voiceController?.stop();else voiceController?.pause();
+  const q=String(raw).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();if(!q)return;
   field.value="";ask.disabled=true;field.readOnly=true;setVisual("pensando");reply.textContent="Estoy buscando la orientación adecuada…";options.replaceChildren();
-  // Brief visual transition for the local rules, not a remote AI request.
   queryTimer=setTimeout(()=>{cancelQuery();if(!dialog.open)return;const key=resolveContext(q,session);signal(key==="unrecognized"?"query-unrecognized":"query-recognized");session=prepareContext(q,session,key);render(key);},motion.matches?0:350);
- });
+ }
+ question.addEventListener("submit",e=>{e.preventDefault();submitQuery(field.value,false);});
  function render(key){
   cancelQuery();stopListening();stopSpeech();
   session=advanceSession(session,key);
@@ -392,11 +354,11 @@ async function init(){
  document.addEventListener("visibilitychange",scheduleSuggestion);
  window.addEventListener("pagehide",()=>{cancelAnimationFrame(suggestionFrame);cancelSuggestion();});
  function visibility(){if(!eligible()){session=freshSession();currentCategory="";context="general";clearGuide();clearFeedback();}const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();const help=document.getElementById("wl-iris-inline-help");if(help){help.hidden=special()||!eligible();if(help.hidden)help.open=false;}scheduleSuggestion();}
- launch.addEventListener("click",()=>{if(!eligible()||special()||launch.hidden)return;const topic=suggestedTopic;signal("open");cancelSuggestion();render(topic|| (session.topic==="home"?"home":"resume"));dialog.showModal();close.focus();if(voiceEnabled)speakResponse(reply.textContent,visualState);});
+ launch.addEventListener("click",()=>{if(!eligible()||special()||launch.hidden)return;const topic=suggestedTopic;signal("open");cancelSuggestion();render(topic|| (session.topic==="home"?"home":"resume"));dialog.showModal();close.focus();});
  close.addEventListener("click",()=>{
-  if(closeTimer)return;stopListening();stopSpeech();cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
+  if(closeTimer)return;voiceController?.stop();cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
  });
- dialog.addEventListener("close",()=>{stopListening();stopSpeech();cancelQuery();clearTimeout(closeTimer);closeTimer=0;clearTimeout(visualTimer);visualTimer=0;character.classList.remove("iris-arrival");character.removeAttribute("src");visualState="reposo";visualStatus.textContent=labels.reposo;field.value="";if(!launch.hidden)launch.focus({preventScroll:true});scheduleSuggestion();});
+ dialog.addEventListener("close",()=>{voiceController?.stop();cancelQuery();clearTimeout(closeTimer);closeTimer=0;clearTimeout(visualTimer);visualTimer=0;character.classList.remove("iris-arrival");character.removeAttribute("src");visualState="reposo";visualStatus.textContent=labels.reposo;field.value="";if(!launch.hidden)launch.focus({preventScroll:true});scheduleSuggestion();});
  // Transaction feedback is inline, never an obstructive modal or a new write.
  let feedbackTimer=0;
  function clearFeedback(){clearTimeout(feedbackTimer);document.getElementById("wl-iris-feedback")?.remove();}
