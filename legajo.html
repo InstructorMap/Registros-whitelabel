@@ -625,8 +625,8 @@
 
     <div id="screen-perfil" class="screen">
         <div class="max-w-md mx-auto w-full">
-            <p id="perfil-edicion-aviso" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs mb-4">Los cambios de contacto requieren revisión. Para actualizar tu foto al instante, activá tu acceso personal una sola vez.</p>
-            <p id="perfil-foto-acceso" class="hidden text-xs bg-blue-50 border border-blue-200 text-blue-900 rounded-xl p-3 mb-3">Activá tu acceso personal desde el enlace que te entrega el registro. Después podrás cambiar tu foto directamente, sin revisión ni códigos.</p>
+            <p id="perfil-edicion-aviso" class="hidden bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs mb-4">Activá tu PIN personal para editar tus datos al instante.</p>
+            <p id="perfil-foto-acceso" class="hidden text-xs bg-blue-50 border border-blue-200 text-blue-900 rounded-xl p-3 mb-3">Activá tu PIN personal para modificar tu fotografía y tus datos al instante. <button type="button" onclick="abrirPinPersonal()" class="font-bold underline text-blue-800">Configurar o ingresar PIN</button></p>
             <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-center mb-6 flex flex-col items-center">
                 <div class="w-24 h-24 rounded-full border-4 overflow-hidden shadow-lg mb-4 bg-slate-100" style="border-color: var(--wl-secondary)">
                     <img id="perfil-foto-preview" src="" class="w-full h-full object-cover object-top" alt="Tu foto">
@@ -790,6 +790,20 @@
         </div>
     </div>
 
+    <div id="modal-pin-personal" class="hidden fixed inset-0 bg-black/70 p-4 items-center justify-center" style="z-index:20000;overflow:auto;">
+        <form id="form-pin-personal" class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4" onsubmit="confirmarPinPersonal(event)">
+            <div class="flex items-center justify-between"><h3 id="pin-personal-titulo" class="font-black text-lg text-slate-900">PIN personal</h3><button type="button" onclick="cerrarPinPersonal()" class="text-slate-600 p-2" aria-label="Cerrar">✕</button></div>
+            <p id="pin-personal-ayuda" class="text-sm text-slate-600"></p>
+            <label class="block text-xs font-bold text-slate-700" for="pin-personal-valor" id="pin-personal-label">PIN de seis dígitos</label>
+            <input id="pin-personal-valor" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off" required class="form-input text-center tracking-widest text-lg" placeholder="••••••">
+            <div id="pin-personal-repetir-wrap" class="hidden"><label for="pin-personal-repetir" class="block text-xs font-bold mb-1 text-slate-700">Repetí tu nuevo PIN</label><input id="pin-personal-repetir" type="password" inputmode="numeric" maxlength="6" autocomplete="off" class="form-input text-center tracking-widest" placeholder="••••••"></div>
+            <label class="flex gap-2 items-center text-sm text-slate-700"><input id="pin-personal-recordar" type="checkbox" checked> Recordar este dispositivo durante 30 días</label>
+            <p id="pin-personal-error" role="alert" class="hidden text-sm text-red-700"></p>
+            <button id="pin-personal-submit" type="submit" class="w-full rounded-xl py-3 font-bold text-white" style="background:#18365d">CONTINUAR</button>
+            <button type="button" onclick="cerrarPinPersonal()" class="w-full text-sm text-slate-500">Más tarde</button>
+        </form>
+    </div>
+
     <div id="modal-diplomas" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-[100] hidden flex flex-col p-4 pt-10">
         <div class="flex justify-between items-center mb-6 max-w-[480px] mx-auto w-full">
             <h3 class="text-white font-black uppercase text-xl">
@@ -930,8 +944,10 @@
         let wlOwnerActivation=new URLSearchParams(location.hash.slice(1)).get('activar_foto')||'';
         if(wlPrivateTracking||wlOwnerActivation)history.replaceState(null,'',location.pathname+location.search);
         let wlOwnerPhotoSession=null;
+        let wlOwnerProfile=null;
+        let wlPinMode="login";
         function wlOwnerStorageKey(){return 'wl.photo.owner.v1:'+String(window.currentTenantId||'');}
-        function limpiarAccesoFoto(){wlOwnerPhotoSession=null;try{localStorage.removeItem(wlOwnerStorageKey());}catch{}}
+        function limpiarAccesoFoto(){wlOwnerPhotoSession=null;wlOwnerProfile=null;try{localStorage.removeItem(wlOwnerStorageKey());sessionStorage.removeItem(wlOwnerStorageKey());}catch{}}
         async function llamarAccesoFoto(op,payload){
             const {data,error}=await window.db.functions.invoke('wl-legajo-cambios',{body:{tenant:window.currentTenantId,op,...payload}});
             if(error){let msg='No se pudo completar la operación.';try{const e=await error.context.json();if(e?.error)msg=e.error;}catch{}throw Error(msg);}
@@ -948,17 +964,52 @@
                 }catch(e){const err=el('login-error');if(err){err.textContent=e.message;safeClass('login-error','remove','hidden');}return '';}
             }
             try{
-                const session=JSON.parse(localStorage.getItem(wlOwnerStorageKey())||'null');
+                const session=JSON.parse(sessionStorage.getItem(wlOwnerStorageKey())||localStorage.getItem(wlOwnerStorageKey())||'null');
                 if(!session||session.expires<=Date.now()||!/^[a-f0-9]{64}$/.test(session.token)){limpiarAccesoFoto();return '';}
                 const data=await llamarAccesoFoto('owner_status',{token:session.token});
                 if(String(data.dni)!==String(session.dni)){limpiarAccesoFoto();return '';}
-                wlOwnerPhotoSession=session;return session.dni;
+                wlOwnerPhotoSession={...session,initial:!!data.initial,hasPin:!!data.hasPin};wlOwnerProfile=data.profile||null;return session.dni;
             }catch{wlOwnerPhotoSession=null;return '';}
         }
-        function tieneAccesoFoto(){return !!(alumnoActual&&wlOwnerPhotoSession&&wlOwnerPhotoSession.expires>Date.now()&&String(alumnoActual.dni)===String(wlOwnerPhotoSession.dni));}
+        function tieneSesionPin(){return !!(alumnoActual&&wlOwnerPhotoSession&&wlOwnerPhotoSession.expires>Date.now()&&String(alumnoActual.dni)===String(wlOwnerPhotoSession.dni));}
+        function tieneAccesoFoto(){return tieneSesionPin()&&!wlOwnerPhotoSession.initial;}
+        function aplicarPerfilTitular(){if(!tieneAccesoFoto()||!wlOwnerProfile)return;for(const c of carnetsDisponibles)if(String(c.dni)===String(wlOwnerPhotoSession.dni))Object.assign(c,wlOwnerProfile);Object.assign(alumnoActual,wlOwnerProfile);}
+        function actualizarAvisoPin(){const b=el("badge-notificaciones");if(b)b.classList.toggle("hidden",tieneLegajoPrivado()||(tieneAccesoFoto()&&wlOwnerPhotoSession.hasPin));}
+        function abrirPinPersonal(){
+            if(!alumnoActual)return;
+            cerrarModalSeguro("modal-notificaciones");
+            wlPinMode=tieneSesionPin()?"change":"login";
+            const change=wlPinMode==="change";
+            el("pin-personal-titulo").textContent=change?"Elegí tu PIN personal":"Activá la edición de tu legajo";
+            el("pin-personal-ayuda").textContent=change?"Creá seis números que solo vos conozcas. Evitá tu DNI y secuencias fáciles.":"Ingresá tu PIN personal. Si es la primera vez, pedí al registro tu PIN inicial; luego podrás elegir uno propio aquí mismo.";
+            el("pin-personal-label").textContent=change?"Nuevo PIN de seis dígitos":"PIN personal o inicial";
+            el("pin-personal-repetir-wrap").classList.toggle("hidden",!change);
+            el("pin-personal-repetir").required=change;
+            el("pin-personal-valor").value="";el("pin-personal-repetir").value="";el("pin-personal-error").classList.add("hidden");
+            el("pin-personal-submit").textContent=change?"GUARDAR MI PIN":"CONTINUAR";
+            el("modal-pin-personal").classList.remove("hidden");el("modal-pin-personal").classList.add("flex");
+        }
+        function cerrarPinPersonal(){el("modal-pin-personal").classList.add("hidden");el("modal-pin-personal").classList.remove("flex");el("pin-personal-valor").value="";el("pin-personal-repetir").value="";}
+        async function confirmarPinPersonal(event){
+            event.preventDefault();if(!alumnoActual)return;
+            const btn=el("pin-personal-submit"),err=el("pin-personal-error"),dni=String(alumnoActual.dni),pin=el("pin-personal-valor").value,remember=el("pin-personal-recordar").checked,change=wlPinMode==="change";
+            btn.disabled=true;err.classList.add("hidden");
+            try{
+                if(!/^\\d{6}$/.test(pin))throw Error("Ingresá seis dígitos.");
+                if(change&&pin!==el("pin-personal-repetir").value)throw Error("Los PIN no coinciden.");
+                const data=await llamarAccesoFoto(change?"owner_pin_change":"owner_pin_login",{dni,pin,remember,...(change?{token:wlOwnerPhotoSession?.token}:{})});
+                if(String(alumnoActual?.dni)!==dni)throw Error("La sesión cambió.");
+                wlOwnerPhotoSession={dni,token:data.token,initial:!!data.initial,hasPin:!data.initial,expires:Date.now()+data.expiresIn*1000};
+                try{localStorage.removeItem(wlOwnerStorageKey());sessionStorage.removeItem(wlOwnerStorageKey());(remember&&!data.initial?localStorage:sessionStorage).setItem(wlOwnerStorageKey(),JSON.stringify(wlOwnerPhotoSession));}catch{}
+                if(data.initial){abrirPinPersonal();return;}
+                const status=await llamarAccesoFoto("owner_status",{token:data.token});
+                if(String(alumnoActual?.dni)!==dni||String(status.dni)!==dni)throw Error("La sesión cambió.");
+                wlOwnerProfile=status.profile||null;aplicarPerfilTitular();cerrarPinPersonal();actualizarAvisoPin();switchNavTab("perfil");alert("Acceso personal habilitado. Ya podés editar tus datos y fotografía.");
+            }catch(e){err.textContent=e.message;err.classList.remove("hidden");}finally{btn.disabled=false;}
+        }
         function puedeCambiarFoto(){
             if(tieneLegajoPrivado()||tieneAccesoFoto())return true;
-            alert('Para cambiar tu foto sin revisión, activá una sola vez tu acceso personal desde el enlace que te entrega el registro.');return false;
+            abrirPinPersonal();return false;
         }
         async function guardarFotoTitular(foto){
             if(!tieneAccesoFoto())throw Error('Activá tu acceso personal.');
@@ -1451,8 +1502,9 @@
 
             if(tabId === 'wallet') cambiarVista('front');
             if(tabId === 'perfil' && alumnoActual) {
+                aplicarPerfilTitular();actualizarAvisoPin();
                 if(el('perfil-foto-preview')) el('perfil-foto-preview').src = alumnoActual.foto_perfil_url || `https://ui-avatars.com/api/?name=${encodeURIComponent((alumnoActual.nombres||'')+' '+(alumnoActual.apellidos||''))}&background=d4af37&color=0f172a`;
-                if(el('perfil-edicion-aviso')){el('perfil-edicion-aviso').classList.toggle('hidden',tieneLegajoPrivado());el('perfil-edicion-aviso').textContent=tieneAccesoFoto()?'Tu fotografía se actualiza al instante. Los cambios de contacto requieren revisión.':'Los cambios de contacto requieren revisión.';}
+                if(el('perfil-edicion-aviso')){el('perfil-edicion-aviso').classList.toggle('hidden',tieneLegajoPrivado());el('perfil-edicion-aviso').textContent=tieneAccesoFoto()?'Tu fotografía y tus datos personales se actualizan al instante.':'Activá tu PIN para modificar tus datos al instante.';}
                 if(el('perfil-foto-acceso'))el('perfil-foto-acceso').classList.toggle('hidden',tieneLegajoPrivado()||tieneAccesoFoto());
                 if(el('perfil-telefono')) el('perfil-telefono').value = alumnoActual.telefono || '';
                 if(el('perfil-email')) el('perfil-email').value = alumnoActual.email || '';
@@ -1478,6 +1530,7 @@
             safeClass('btn-campana', 'remove', 'hidden');
             safeClass('bottom-nav', 'remove', 'hidden');
 
+            aplicarPerfilTitular();
             const nombreCompleto = `${alumnoActual.nombres} ${alumnoActual.apellidos}`;
             const profesion = alumnoActual.profesion || 'Profesional Titulado';
 
@@ -1524,6 +1577,7 @@
                 if(el('area-credencial')) el('area-credencial').classList.add('hidden');
             }
 
+            actualizarAvisoPin();
             cargarNotificacionesReales();
             lucide.createIcons();
         }
@@ -2082,6 +2136,7 @@
         // ==========================================
         async function guardarPerfil() {
             if(!puedeEditarPerfil())return;
+            if(!tieneLegajoPrivado()&&!tieneAccesoFoto()){abrirPinPersonal();return;}
             const btn = el('btn-guardar-perfil');
             if(!btn || !alumnoActual) return;
             
@@ -2106,8 +2161,9 @@
                     await iniciarWallet();
                     alert("Perfil actualizado correctamente.");
                 }else{
-                    await solicitarCambioLegajo('profile',{perfil});
-                    alert("Cambios enviados al registro para revisión.");
+                    const dni=String(alumnoActual.dni);const data=await llamarAccesoFoto('owner_profile',{dni,token:wlOwnerPhotoSession.token,perfil});
+                    if(String(alumnoActual?.dni)!==dni)throw Error('La sesión cambió.');
+                    wlOwnerProfile=data.profile;aplicarPerfilTitular();alert('Perfil actualizado correctamente.');
                 }
                 switchNavTab('wallet');
             } catch (err) {
@@ -2323,7 +2379,7 @@
         function abrirNotificaciones() {
             safeClass('modal-notificaciones', 'remove', 'hidden');
             const badge = el('badge-notificaciones');
-            if(badge) badge.remove();
+            if(badge) badge.classList.add('hidden');
             cargarNotificacionesReales();
         }
 
@@ -2335,6 +2391,9 @@
             lucide.createIcons();
             
             let html = '';
+            if(!tieneLegajoPrivado()&&(!tieneAccesoFoto()||!wlOwnerPhotoSession.hasPin)){
+                html += '<div class="bg-white rounded-xl border border-blue-200 p-4 shadow-sm"><h4 class="font-black text-sm text-slate-900">Configurá tu PIN personal</h4><p class="text-xs text-slate-600 mt-2">Conservás el acceso por DNI. Activá tu PIN para actualizar tu foto y tus datos sin revisión.</p><button type="button" onclick="abrirPinPersonal()" class="mt-3 w-full rounded-lg py-3 text-white font-bold text-xs" style="background:#18365d">CONFIGURAR O INGRESAR PIN</button></div>';
+            }
             
             const vencimiento = alumnoActual.fecha_vencimiento ? new Date(alumnoActual.fecha_vencimiento).toLocaleDateString('es-AR') : 'Sin datos';
             html += `
