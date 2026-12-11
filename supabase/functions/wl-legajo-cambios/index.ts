@@ -137,7 +137,10 @@ Deno.serve(async(req:Request)=>{
     if(!result.ok||await result.json()!==true)return reply({error:"No se pudo generar el PIN inicial"},503);
     return reply({ok:true,pin:initialPin});
    }
-   return reply({error:"Usá la opción de PIN inicial"},400);
+   // Older deployed panels can still issue a verified one-time activation.
+   const activation=newToken();
+   const res=await fetch(url+"/rest/v1/wl_legajo_photo_access?on_conflict=tenant_id,dni",{method:"POST",headers:{...auth,Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({tenant_id:tenant,dni:memberDni,activation_hash:await tokenHash(activation),activation_expires:new Date(Date.now()+7*86400000).toISOString(),session_hash:null,session_expires:null,pin_hash:null,pin_initial:false,pin_expires:null,pin_attempts:0,pin_window:null,issued_by:user.id,updated_at:new Date().toISOString()})});
+   return res.ok?reply({ok:true,token:activation}):reply({error:"No se pudo generar el acceso"},503);
 
   }
   if(op==="staff_photo"){
