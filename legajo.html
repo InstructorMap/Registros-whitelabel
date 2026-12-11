@@ -995,7 +995,7 @@
             const btn=el("pin-personal-submit"),err=el("pin-personal-error"),dni=String(alumnoActual.dni),pin=el("pin-personal-valor").value,remember=el("pin-personal-recordar").checked,change=wlPinMode==="change";
             btn.disabled=true;err.classList.add("hidden");
             try{
-                if(!/^\\d{6}$/.test(pin))throw Error("Ingresá seis dígitos.");
+                if(!/^\d{6}$/.test(pin))throw Error("Ingresá seis dígitos.");
                 if(change&&pin!==el("pin-personal-repetir").value)throw Error("Los PIN no coinciden.");
                 const data=await llamarAccesoFoto(change?"owner_pin_change":"owner_pin_login",{dni,pin,remember,...(change?{token:wlOwnerPhotoSession?.token}:{})});
                 if(String(alumnoActual?.dni)!==dni)throw Error("La sesión cambió.");
