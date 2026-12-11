@@ -2000,6 +2000,72 @@
             return arr;
         }
 
+
+        // Resolve legacy private storage references only within the authenticated staff panel.
+        function expedienteAttr(value) {
+            return String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+        async function resolverArchivoExpediente(ref) {
+            const raw = String(ref || '').trim();
+            const buckets = ['renmcycf-documentos','wl-preaut-docs'];
+            let bucket, path;
+            const relative = buckets.find(b => raw.startsWith(b + '/'));
+            if (relative) {
+                bucket = relative;
+                path = raw.slice(bucket.length + 1);
+            } else {
+                const url = new URL(raw);
+                if (url.protocol !== 'https:') throw new Error('Enlace no válido');
+                if (url.origin === new URL(PROJECT_URL).origin) {
+                    const match = url.pathname.match(/^\/storage\/v1\/object\/(?:public\/|sign\/|authenticated\/)?(renmcycf-documentos|wl-preaut-docs)\/(.+)$/);
+                    if (match) { bucket = match[1]; path = decodeURIComponent(match[2]); }
+                }
+                if (!bucket) return url.href;
+            }
+            if (!path || path.split('/').some(p => p === '..' || p === '.')) throw new Error('Ruta de archivo inválida');
+            const {data,error} = await window.db.storage.from(bucket).createSignedUrl(path,120);
+            if (error || !data?.signedUrl) throw new Error('No se pudo acceder al documento con esta sesión.');
+            return data.signedUrl;
+        }
+        function activarArchivosExpediente(root) {
+            if (!root) return;
+            root.querySelectorAll('a[data-expediente-archivo]').forEach(a => {
+                if (a.dataset.expedienteActivo) return;
+                a.dataset.expedienteActivo = '1';
+                const ref = a.dataset.expedienteArchivo;
+                const img = a.querySelector('img');
+                const estado = document.createElement('span');
+                estado.className = 'block text-[10px] text-slate-500 mt-1';
+                estado.textContent = 'Cargando vista previa…';
+                a.append(estado);
+                a.onclick = async event => {
+                    event.preventDefault();
+                    const tab = window.open('about:blank','_blank');
+                    if (tab) tab.opener = null;
+                    try {
+                        const url = await resolverArchivoExpediente(ref);
+                        if (tab) tab.location.replace(url);
+                        else window.location.assign(url);
+                    } catch(e) {
+                        if (tab) tab.close();
+                        alert(e.message);
+                    }
+                };
+                resolverArchivoExpediente(ref).then(url => {
+                    if (!a.isConnected) return;
+                    if (img) {
+                        img.addEventListener('error', () => { img.classList.add('hidden'); estado.textContent = 'Vista previa no disponible · tocar para abrir'; }, {once:true});
+                        img.src = url;
+                    }
+                    estado.textContent = 'Tocar para abrir';
+                }).catch(() => {
+                    if (!a.isConnected) return;
+                    if (img) img.classList.add('hidden');
+                    estado.textContent = 'No se pudo cargar · tocar para reintentar';
+                });
+            });
+        }
+
         function renderDiplomaCard(url, idx) {
             const esPDF = /\.pdf(\?|$)/i.test(url);
             const contenidoVisual = esPDF
@@ -2007,7 +2073,7 @@
                        <i data-lucide="file-text" class="w-10 h-10 text-red-500"></i>
                        <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest mt-1">PDF</span>
                    </div>`
-                : `<img src="${url}" class="w-full h-32 object-contain rounded bg-slate-50" alt="Diploma ${idx+1}">`;
+                : `<img class="w-full h-32 object-contain rounded bg-slate-50" alt="Diploma ${idx+1}">`;
 
             return `
             <div class="diploma-card border border-slate-200 rounded-lg p-2 bg-white shadow-sm flex flex-col relative">
@@ -2018,7 +2084,7 @@
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                     </button>
                 </div>
-                <a href="${url}" target="_blank" rel="noopener" class="block">
+                <a href="#" data-expediente-archivo="${expedienteAttr(url)}" class="block">
                     ${contenidoVisual}
                 </a>
                 <button type="button" onclick="reemplazarDiploma(${idx})" 
@@ -2050,6 +2116,7 @@
                             <i data-lucide="upload" class="w-3.5 h-3.5"></i> Subir primer diploma
                         </button>
                     </div>` : '');
+            activarArchivosExpediente(grid);
             lucide.createIcons();
         }
 
@@ -2291,12 +2358,12 @@
                                <span class="text-[10px] font-black text-slate-600 uppercase tracking-widest mt-2">Documento PDF</span>
                                <span class="text-[9px] text-slate-400 mt-1">Clic para abrir</span>
                            </div>`
-                        : `<img src="${imgItem.url}" class="w-full h-40 object-contain rounded bg-slate-50 group-hover:opacity-90 transition-opacity" id="img-${imgItem.campo}" alt="${imgItem.titulo}">`;
+                        : `<img class="w-full h-40 object-contain rounded bg-slate-50 group-hover:opacity-90 transition-opacity" id="img-${imgItem.campo}" alt="${imgItem.titulo}">`;
                     
                     containerFotos.innerHTML += `
                     <div class="border border-slate-200 rounded-lg p-3 bg-white shadow-sm text-center flex flex-col relative">
                         <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 border-b border-slate-100 pb-1">${imgItem.titulo}</p>
-                        <a href="${imgItem.url}" target="_blank" rel="noopener" class="block w-full relative group cursor-pointer">
+                        <a href="#" data-expediente-archivo="${expedienteAttr(imgItem.url)}" class="block w-full relative group cursor-pointer">
                             ${contenidoVisual}
                         </a>
                         <div class="flex justify-center gap-2 mt-2 print:hidden">
@@ -2361,13 +2428,13 @@
                            <i data-lucide="file-text" class="w-16 h-16 text-red-600"></i>
                            <span class="text-[10px] font-black text-red-800 uppercase tracking-widest mt-2">Documento PDF</span>
                        </div>`
-                    : `<img src="${item.correccion_url}" class="w-full h-40 object-contain rounded">`;
+                    : `<img class="w-full h-40 object-contain rounded">`;
                 
                 bloqueCorreccion.classList.remove('hidden');
                 containerCorreccion.innerHTML = `
                     <div class="border border-red-200 rounded-lg p-3 bg-red-50 shadow-sm text-center flex flex-col relative md:col-span-2">
                         <p class="text-[10px] font-bold text-red-600 uppercase tracking-widest mb-2 border-b border-red-100 pb-1">Archivo de Subsanación Enviado por Postulante</p>
-                        <a href="${item.correccion_url}" target="_blank" rel="noopener" class="block w-full">
+                        <a href="#" data-expediente-archivo="${expedienteAttr(item.correccion_url)}" class="block w-full">
                             ${contenidoCorreccion}
                         </a>
                     </div>`;
@@ -2404,6 +2471,7 @@
             }
 
             document.getElementById('modal-expediente').classList.remove('hidden');
+            activarArchivosExpediente(document.getElementById('modal-expediente'));
         }
 
         function cerrarExpediente() { document.getElementById('modal-expediente').classList.add('hidden'); itemDossierActual = null; }
