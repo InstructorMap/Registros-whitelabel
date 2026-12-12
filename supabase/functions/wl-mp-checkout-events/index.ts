@@ -15,6 +15,22 @@ async function signatureValid(req:Request,requestUrl:URL,secret:string){
  const manifest="id:"+id.toLowerCase()+";request-id:"+rid+";ts:"+ts+";";
  return equal(hex(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(manifest))),v1.toLowerCase());
 }
+async function recordPayment(url:string,dbHeaders:Record<string,string>,id:string,d:any,ref:string){
+ const amount=Math.round(Number(d.transaction_amount)*100),refund=Math.round(Number(d.transaction_amount_refunded||0)*100);
+ if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(refund)||refund<0||refund>amount||typeof d.currency_id!=="string")throw Error("invalid amount");
+ let status:string;
+ if(d.status==="approved")status=refund>0?"refunded":"approved";
+ else if(d.status==="refunded")status="refunded";
+ else if(d.status==="charged_back"||d.status==="cancelled")status="cancelled";
+ else if(d.status==="rejected")status="rejected";
+ else if(["pending","in_process","authorized","in_mediation"].includes(d.status))status="pending";
+ else return;
+ const updated=new Date(d.date_last_updated||d.date_created);if(!Number.isFinite(updated.getTime()))throw Error("invalid date");
+ const r=await fetch(url+"/rest/v1/rpc/wl_mp_checkout_event",{method:"POST",headers:dbHeaders,body:JSON.stringify({p_order:ref.slice(12),p_payment:id,p_amount:amount,p_currency:d.currency_id,p_status:status,p_updated:updated.toISOString()}),signal:AbortSignal.timeout(7000)});
+ if(!r.ok)throw Error("event failed");
+
+ await r.json();
+}
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST")return out({error:"Método no permitido"},405);
@@ -27,11 +43,41 @@ Deno.serve(async(req)=>{
  const body=JSON.parse(raw||"{}");
  if(body.op==="status"){
   if(!uuid(body.order_id)||typeof body.checkout_token!=="string"||!/^[a-f0-9]{64}$/.test(body.checkout_token))return out({error:"Solicitud inválida"},400);
-  const q=new URLSearchParams({order_id:"eq."+body.order_id,status_token_hash:"eq."+await hash(body.checkout_token),select:"order_id,review_reason,payhub_orders(status,amount_minor,currency)",limit:"1"});
-  const res=await fetch(url+"/rest/v1/wl_mp_checkout?"+q,{headers:dbHeaders,signal:AbortSignal.timeout(8000)});
-  if(!res.ok)return out({error:"Estado no disponible"},503);
-  const row=(await res.json())[0];if(!row)return out({error:"Orden no disponible"},404);
-  const order=row.payhub_orders;return out({status:row.review_reason?"review":order.status,amount_minor:order.amount_minor,currency:order.currency});
+  const tokenHash=await hash(body.checkout_token);
+  const q=new URLSearchParams({order_id:"eq."+body.order_id,status_token_hash:"eq."+tokenHash,select:"order_id,review_reason,payhub_orders(status,amount_minor,currency)",limit:"1"});
+  const read=async()=>{const res=await fetch(url+"/rest/v1/wl_mp_checkout?"+q,{headers:dbHeaders,signal:AbortSignal.timeout(8000)});if(!res.ok)throw Error("status unavailable");return (await res.json())[0];};
+  let row=await read();if(!row)return out({error:"Orden no disponible"},404);
+  const usedQuery=new URLSearchParams({wl_mp_order_id:"eq."+body.order_id,select:"id",limit:"1"});
+  const usedRes=await fetch(url+"/rest/v1/renmcycf_solicitudes?"+usedQuery,{headers:dbHeaders,signal:AbortSignal.timeout(8000)});
+  if(!usedRes.ok)return out({error:"Estado no disponible"},503);
+  const used=(await usedRes.json()).length>0;
+  // Reconcile by the server-owned external reference, never by a client supplied payment ID.
+  if(!used&&!row.review_reason){
+   const claim=await fetch(url+"/rest/v1/rpc/wl_mp_claim_status_poll",{method:"POST",headers:dbHeaders,body:JSON.stringify({p_order:body.order_id,p_hash:tokenHash}),signal:AbortSignal.timeout(8000)});
+   if(claim.ok&&await claim.json()===true){
+    try{
+     const ref="wl-checkout:"+body.order_id;
+     const search=new URLSearchParams({external_reference:ref,sort:"date_created",criteria:"desc",limit:"20"});
+     const found=await fetch("https://api.mercadopago.com/v1/payments/search?"+search,{headers:{Authorization:"Bearer "+mp},signal:AbortSignal.timeout(6000)});
+     if(found.ok){
+      const results=(await found.json()).results;
+      if(Array.isArray(results)){
+       const ids=[...new Set(results.map((p:any)=>String(p.id||"")).filter((id:string)=>/^\d{1,25}$/.test(id)))].slice(0,20) as string[];
+       const verified=await Promise.all(ids.map(async id=>{
+        const p=await fetch("https://api.mercadopago.com/v1/payments/"+id,{headers:{Authorization:"Bearer "+mp},signal:AbortSignal.timeout(6000)});
+        if(!p.ok)return null;const d=await p.json();
+        return String(d.id)===id&&d.live_mode===true&&d.external_reference===ref?{id,d}:null;
+       }));
+       const events=verified.filter(x=>x!==null).sort((a,b)=>Date.parse(a!.d.date_last_updated||a!.d.date_created)-Date.parse(b!.d.date_last_updated||b!.d.date_created));
+       for(const item of events)if(item)await recordPayment(url,dbHeaders,item.id,item.d,ref);
+      }
+     }
+    }catch{/* Webhook and stored verified state remain available; polling can be retried. */}
+    row=await read();
+   }
+  }
+  if(!row)return out({error:"Orden no disponible"},404);
+  const order=row.payhub_orders;return out({status:row.review_reason?"review":order.status,used,amount_minor:order.amount_minor,currency:order.currency});
  }
  const topic=String(body.type||requestUrl.searchParams.get("type")||requestUrl.searchParams.get("topic")||"");
  if(topic!=="payment")return out({ok:true,ignored:true});
@@ -44,18 +90,7 @@ Deno.serve(async(req)=>{
  if(!p.ok)return out({error:"Proveedor no disponible"},503);
  const d=await p.json(),ref=String(d.external_reference||"");
  if(String(d.id)!==id||d.live_mode!==true||!ref.startsWith("wl-checkout:")||!uuid(ref.slice(12)))return out({ok:true,ignored:true});
- const amount=Math.round(Number(d.transaction_amount)*100),refund=Math.round(Number(d.transaction_amount_refunded||0)*100);
- if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(refund)||refund<0||refund>amount||typeof d.currency_id!=="string")return out({error:"Importe no verificable"},422);
- let status:string;
- if(d.status==="approved")status=refund>0?"refunded":"approved";
- else if(d.status==="refunded")status="refunded";
- else if(d.status==="charged_back"||d.status==="cancelled")status="cancelled";
- else if(d.status==="rejected")status="rejected";
- else if(["pending","in_process","authorized","in_mediation"].includes(d.status))status="pending";
- else return out({ok:true,ignored:true});
- const updated=new Date(d.date_last_updated||d.date_created);if(!Number.isFinite(updated.getTime()))return out({error:"Fecha inválida"},422);
- const r=await fetch(url+"/rest/v1/rpc/wl_mp_checkout_event",{method:"POST",headers:dbHeaders,body:JSON.stringify({p_order:ref.slice(12),p_payment:id,p_amount:amount,p_currency:d.currency_id,p_status:status,p_updated:updated.toISOString()}),signal:AbortSignal.timeout(7000)});
- if(!r.ok)return out({error:"No se pudo registrar el estado"},503);
- await r.json();return out({ok:true});
+ await recordPayment(url,dbHeaders,id,d,ref);
+ return out({ok:true});
  }catch{return out({error:"No se pudo procesar"},503);}
 });
