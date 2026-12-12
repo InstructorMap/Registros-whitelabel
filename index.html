@@ -1939,6 +1939,11 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
                                         </a>
                                     </div>
 
+                                    <div id="wl-mp-controls" hidden class="space-y-2">
+                                        <p id="wl-mp-state" class="rounded-lg border p-3 text-sm font-bold"></p>
+                                        <button type="button" onclick="wlMpCheck(true)" class="bg-wlPrimary text-white px-4 py-3 rounded-lg text-xs font-black">VERIFICAR MI PAGO</button>
+                                        <p class="text-xs text-slate-500">Mercado Pago se abre en otra pestaña. Volvé a este formulario después de pagar. No necesitás adjuntar un comprobante.</p>
+                                    </div>
                                     <!-- Selector de cantidad de carnets (Modelo A multi-carnet) -->
                                     <div class="bg-white p-4 rounded-lg border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
                                         <div class="text-left">
@@ -3508,6 +3513,56 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
         /* ======================================================================
            generarPagoDinamico() — Modelo A (multi-carnet en 1 pago)
            ====================================================================== */
+
+        function wlMpPilot(){
+            return !wlPreaut.mode && (String(window.currentTenantId||'')==='3a763747-4222-4565-b27b-9200d4bd17ac' || String(window.tenantSlugActivo||'').toLowerCase()==='remaep');
+        }
+        const wlMpKey='wl.remaep.checkout.v1';
+        let wlMpBusy=false,wlMpVerified=false,wlMpLastCheck=0;
+        function wlMpForm(){
+            return {dni:(document.getElementById('ins-dni')?.value||'').replace(/\D/g,''),categoria:document.getElementById('ins-categoria')?.value||'',cantidad:Number(document.getElementById('ins-cantidad-carnets')?.value||1)};
+        }
+        function wlMpLoad(){
+            try {return JSON.parse(sessionStorage.getItem(wlMpKey)||'null');}catch{return null;}
+        }
+        function wlMpMatches(p){
+            const f=wlMpForm();return !!p&&p.dni===f.dni&&p.categoria===f.categoria&&p.cantidad===f.cantidad;
+        }
+        function wlMpPaint(message,ok=false){
+            if(!wlMpPilot())return;
+            const box=document.getElementById('wl-mp-state');if(box){box.hidden=false;box.textContent=message;box.className='rounded-lg border p-3 text-sm font-bold '+(ok?'border-emerald-300 bg-emerald-50 text-emerald-800':'border-amber-300 bg-amber-50 text-amber-900');}
+            const button=document.getElementById('btn-submit-tramite');if(button&&!wlMpBusy)button.disabled=!ok;
+        }
+        function wlMpRefreshForm(){
+            const box=document.getElementById('wl-mp-controls'),file=document.getElementById('file-pago');
+            if(!box||!file)return;
+            if(!wlMpPilot()){box.hidden=true;return;}
+            box.hidden=false;file.required=false;file.disabled=true;file.parentElement.hidden=true;
+            const p=wlMpLoad();wlMpVerified=false;
+            wlMpPaint(wlMpMatches(p)?'Ya tenés una orden. Verificá el pago para continuar.':'Aboná el arancel mediante Mercado Pago para habilitar el envío.');
+        }
+        async function wlMpCheck(force=false){
+            if(!wlMpPilot())return false;
+            const p=wlMpLoad();
+            if(!wlMpMatches(p)){wlMpVerified=false;wlMpPaint('El pago debe corresponder al DNI, categoría y cantidad seleccionados.');return false;}
+            if(wlMpBusy)return false;
+            if(!force&&Date.now()-wlMpLastCheck<7000)return wlMpVerified;
+            wlMpLastCheck=Date.now();wlMpBusy=true;
+            let ok=false,message='No se pudo verificar el pago. Reintentá sin volver a pagar.';
+            try{
+                const {data,error}=await window.db.functions.invoke('wl-mp-checkout-events',{body:{op:'status',order_id:p.order_id,checkout_token:p.checkout_token}});
+                if(error||!data)throw Error('No disponible');
+                if(!wlMpMatches(p))return false;
+                ok=data.status==='approved'&&!data.used;
+                message=ok?'Pago confirmado por Mercado Pago. Ya podés enviar el expediente.':data.used?'Este pago ya fue utilizado.':data.status==='review'?'Pago en revisión. Contactá al registro antes de volver a pagar.':data.status==='refunded'||data.status==='cancelled'||data.status==='rejected'?'El pago no está aprobado. Revisá Mercado Pago.':'Esperando confirmación de Mercado Pago. No vuelvas a pagar si ya abonaste.';
+            }catch{}finally{wlMpBusy=false;wlMpVerified=ok&&wlMpMatches(p);wlMpPaint(message,wlMpVerified);}
+            return wlMpVerified;
+        }
+        window.wlMpCheck=wlMpCheck;
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wlMpPilot()&&wlMpMatches(wlMpLoad()))wlMpCheck(true);});
+        window.addEventListener('focus',()=>{if(wlMpPilot()&&wlMpMatches(wlMpLoad()))wlMpCheck();});
+        document.addEventListener('input',e=>{if(wlMpPilot()&&['ins-dni','ins-categoria','ins-cantidad-carnets'].includes(e.target?.id))wlMpRefreshForm();});
+
         async function generarPagoDinamico(event) {
             if (event) event.preventDefault();
 
@@ -3516,6 +3571,11 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
 
             const textoOriginal = btn.innerHTML;
             const pointerOriginal = btn.style.pointerEvents;
+            const pilot=wlMpPilot();
+            const previous=pilot?wlMpLoad():null;
+            if(pilot&&wlMpMatches(previous)){await wlMpCheck(true);if(wlMpVerified)return;if(!confirm('Ya existe una orden para estos datos. Si ya pagaste, cancelá y verificá el pago. ¿Abrir otra orden?'))return;}
+            const paymentTab=pilot?window.open('about:blank','_blank'):null;
+            if(paymentTab)paymentTab.opener=null;
 
             try {
                 btn.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Procesando...';
@@ -3551,6 +3611,7 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
                 });
 
                 if (error || !data?.init_point) {
+                    if(pilot)throw new Error('No se pudo generar una orden verificable. Reintentá; no uses enlaces alternativos.');
                     console.warn('crear-pago-mp falló, evaluando fallback:', error, data);
 
                     let catRef = categoria.toLowerCase();
@@ -3575,9 +3636,21 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
                     throw new Error(detalle?.provider_message || detalle?.error || error?.message || 'Mercado Pago no devolvió el enlace de pago.');
                 }
 
+                if(pilot){
+                    if(!data.order_id||!data.checkout_token)throw new Error('La orden no quedó vinculada a PayHub.');
+                    const paymentUrl=new URL(data.init_point);
+                    if(paymentUrl.protocol!=='https:'||!/(^|\.)mercadopago\.com(\.ar)?$/.test(paymentUrl.hostname))throw new Error('Enlace de pago no válido.');
+                    sessionStorage.setItem(wlMpKey,JSON.stringify({...wlMpForm(),order_id:data.order_id,checkout_token:data.checkout_token}));
+                    wlMpRefreshForm();
+                    if(paymentTab)paymentTab.location.replace(paymentUrl.href);
+                    else {const link=document.createElement('a');link.href=paymentUrl.href;link.target='_blank';link.rel='noopener';link.textContent='ABRIR MERCADO PAGO';link.className='block font-bold text-blue-700 underline';document.getElementById('wl-mp-state').append(document.createElement('br'),link);}
+                    btn.innerHTML=textoOriginal;btn.style.pointerEvents=pointerOriginal||'';if(window.lucide)lucide.createIcons();
+                    return;
+                }
                 window.location.href = data.init_point;
 
             } catch (err) {
+                if(paymentTab)paymentTab.close();
                 console.error('Error en generarPagoDinamico:', err);
                 alert('No se pudo iniciar el pago: ' + (err?.message || err));
                 btn.innerHTML = textoOriginal;
@@ -3610,6 +3683,7 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
             const target = document.getElementById('step-' + paso);
             if (target) target.classList.add('active');
             if (!wlPreaut.mode && (paso===2 || paso===3)) window.dispatchEvent(new Event('wl-enrollment-step-'+paso));
+            if(paso===3&&wlMpPilot()){wlMpRefreshForm();if(wlMpMatches(wlMpLoad()))wlMpCheck(true);}
             for (let i = 1; i <= 3; i++) {
                 const dot = document.getElementById('dot-' + i);
                 if (!dot) continue;
@@ -3639,6 +3713,8 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
         window.enviarInscripcion = async function(event) {
             if (wlPreaut.mode) return wlPreaut.submit(event);
             event.preventDefault();
+            if(wlMpPilot()&&!await wlMpCheck(true)){alert('El pago debe estar aprobado antes de enviar el trámite.');return;}
+            const wlVerifiedOrder=wlMpPilot()?wlMpLoad():null;
             if (!document.getElementById('ins-ddjj').checked) {
                 alert("Debe aceptar la Declaración Jurada para continuar.");
                 return;
@@ -3684,6 +3760,7 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
 
                 const payload = {
                     tenant_id: window.currentTenantId,
+                    ...(wlVerifiedOrder?{wl_mp_order_id:wlVerifiedOrder.order_id,wl_mp_checkout_token_input:wlVerifiedOrder.checkout_token}:{}),
                     wl_tracking_consent_input: trackingConsentVersion,
                     nombres: document.getElementById('ins-nombres').value.trim().toUpperCase(),
                     apellidos: document.getElementById('ins-apellidos').value.trim().toUpperCase(),
@@ -3715,6 +3792,7 @@ html.wl-remaep-emblem #navbar>.pointer-events-none{height:2px!important;backgrou
 
                 const { error } = await window.db.from('renmcycf_solicitudes').insert([payload]);
                 if (error) throw error;
+                if(wlVerifiedOrder){sessionStorage.removeItem(wlMpKey);wlMpVerified=false;}
                 window.dispatchEvent(new Event('wl-enrollment-complete'));
 
                 btn.innerHTML = '<i data-lucide="check-circle" class="w-5 h-5"></i> ¡Expediente Enviado!';
