@@ -2,7 +2,7 @@
 (()=>{"use strict";
 const version="1.0.0",categories=Object.freeze({a1:"A1",a2:"A2",a3:"A3",a4:"A4"});
 function create(profile={},settings={}){
- profile={remaep:profile.remaep===true,name:String(profile.name||"Registro").slice(0,100)};
+ profile={education:profile.education===true,remaep:profile.remaep===true,name:String(profile.name||"Registro").slice(0,100)};
 const answers={
  home:{text:"¡Hola! Soy IRIS, el asistente de orientación de REMAEP. ¿En qué podemos ayudarte?",choices:[["individual","Quiero matricularme"],["instructor","Soy instructor independiente"],["institution","Tengo un instituto"],["fees","Consultar aranceles vigentes"],["benefits","¿Qué obtengo al matricularme?"],["requirements","Documentación requerida"],["promotions","Promociones y convenios"],["tracking","Seguir mi trámite"],["verify","Quiero verificar un certificado"],["human","Hablar con el equipo"]]},
  individual:{text:"La categoría depende de tu formación. La matriculación está sujeta a revisión documental y no reemplaza habilitaciones oficiales.",choices:Object.keys(categories).map(k=>[k,"Categoría "+k.toUpperCase()]).concat([["orientation","No sé qué categoría me corresponde"]])},
@@ -75,6 +75,7 @@ function advanceSession(previous,key){
 function resolveContext(q,session){
  const raw=String(q).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
  if(classify(raw)==="private-input")return "private-input";
+ if(profile.education){const q=raw.replace(/[¿?¡!.,;:]+/g," ").trim();if(/^(hola|buenas|buen dia|buenas tardes|inicio|nueva consulta)$/.test(q))return "home";if(/^(gracias|muchas gracias|chau|adios)$/.test(q))return "farewell";if(/precio|arancel|cuanto|cuesta|pago|cuota|descuento|beca/.test(q))return "fees";if(/certific|titulo|habilit|validez/.test(q))return "verify";if(/institut|convenio|equipo docente|capacitador/.test(q))return "institution";if(/simul|xr|apollo|sophia|mentor|biblioteca|campus|evaluac/.test(q))return "education-campus";if(/inscri|anot|matricul|requisit|ingres|cuenta/.test(q))return "individual";if(/curso|formacion|programa|duracion|paramedic|radiooper|trauma|rcp|salud|enfermer/.test(q))return "education-catalog";if(/^(si|dale|perfecto|claro|ok)$/.test(q))return session.topic==="home"?"home":session.topic;return "unrecognized";}
  const text=raw.replace(/[¿?¡!.,;:]+/g," ").replace(/\ba\s+([1-4])\b/g,"a$1").replace(/\s+/g," ").trim();
  if(/^(nueva consulta|empezar de nuevo|reiniciar|volver al inicio|otro tema)$/.test(text))return "home";
  if(/^(si|dale|bueno|ok|de acuerdo|perfecto|claro|me interesa|quiero saber mas)$/.test(text))return "affirm";
@@ -113,6 +114,7 @@ function resolveContext(q,session){
  return "unrecognized";
 }
 function contextAnswer(key,session){
+ if(profile.education)return Object.prototype.hasOwnProperty.call(answers,key)?answers[key]:answers.unrecognized;
  const fallback=Object.prototype.hasOwnProperty.call(answers,key)?answers[key]:answers.unrecognized;
  const cat=session.category;
  const category=cat?cat.toUpperCase():"";
@@ -162,6 +164,21 @@ Object.assign(answers,{
   answers.human={text:"Elegí un canal oficial disponible. Vos decidís si enviás el mensaje.",choices:[["whatsapp","Abrir WhatsApp"]]};
   answers.farewell={...answers.farewell,text:"¡Gracias por visitar el registro! Estoy disponible si necesitás orientación."};
  }
+ if(profile.education){
+ const options=[["education-catalog","Explorar formaciones"],["individual","Ingreso al campus"],["fees","Consultar aranceles"],["education-campus","Campus y simulación"],["verify","Certificados"],["institution","Instituciones"]];
+ Object.assign(answers,{
+ home:{text:"¡Hola! Soy IRIS de ASARI ARM. Te acompaño a conocer ACSA y sus opciones de formación.",choices:options},
+ "education-catalog":{text:"Podés revisar los programas publicados de ACSA. La publicación del programa no implica apertura de inscripciones ni aprobación académica definitiva.",choices:[["catalog-route","Ver programas"],["home","Otras consultas"]]},
+ individual:{text:"Creá una cuenta verificada desde Mi campus. Las solicitudes requieren autorización institucional. Durante el piloto, el acceso se coordina con el equipo académico.",choices:[["campus-route","Ingresar a Mi campus"],["home","Otras consultas"]]},
+ fees:{text:"Por el momento no puedo confirmar un arancel ni una promoción. Consultá las condiciones oficiales antes de abonar; no envíes dinero ni datos bancarios por este chat.",choices:[["payments-route","Ver pagos y condiciones"],["home","Otras consultas"]]},
+ "education-campus":{text:"ACSA dispone de campus privado, materiales, actividades y acompañamiento con Apollo y Sophia. Las prácticas XR y los contenidos dependen de la autorización académica; son herramientas formativas, no atención médica.",choices:[["campus-route","Abrir Mi campus"],["catalog-route","Ver programas"]]},
+ verify:{text:"ACSA ofrece certificación privada de formación, sujeta a requisitos y revisión institucional. No equivale a un título oficial ni habilita el ejercicio profesional. Podés verificar un certificado ya emitido.",choices:[["verify-route","Verificador oficial"],["home","Otras consultas"]]},
+ institution:{text:"Las condiciones para instituciones y convenios se definen con ACSA. No puedo prometer convenios, precios ni acreditaciones. Consultá la información institucional.",choices:[["contact-route","Información institucional"],["home","Otras consultas"]]},
+ unrecognized:{text:"No tengo una respuesta verificable para esa consulta. Puedo orientarte sobre los programas y el campus de ACSA; no doy indicaciones clínicas ni confirmo trámites personales.",choices:options},
+ "private-input":{text:"Por seguridad no ingreses datos personales, documentos, contraseñas o datos de pacientes. Usá únicamente los formularios oficiales de ACSA.",choices:[["campus-route","Mi campus"],["home","Otra consulta"]]},
+ farewell:{text:"Gracias por visitar ACSA. Estoy disponible si necesitás orientación.",choices:[["home","Nueva consulta"]]}
+ });
+ }
  if(settings.greeting)answers.home={...answers.home,text:settings.greeting};
 
 function validKey(k){return typeof k==="string"&&Object.prototype.hasOwnProperty.call(answers,k);}
@@ -175,6 +192,7 @@ function sanitizeSession(input){
  return clean;
 }
 function knowledgeAnswer(key,session,knowledge={}){
+ if(profile.education){if(key==="education-catalog"&&Array.isArray(knowledge.courses)){const rows=knowledge.courses.filter(c=>typeof c.title==="string"&&Number.isFinite(c.hours)).slice(0,20);return rows.length?"Programas publicados en ACSA:\n"+rows.map(c=>"• "+c.title+" · "+c.hours+" h previstas").join("\n")+"\n\nLa disponibilidad de inscripciones y prácticas debe confirmarse con la institución.":null;}return null;}
  const prices=knowledge.fees||{},descriptions=knowledge.categories||{};
  if(Object.prototype.hasOwnProperty.call(categories,key))return (typeof descriptions[key]==="string"&&descriptions[key].trim()?descriptions[key].trim():"La descripción oficial no está disponible en este momento. Consultá al registro.")+"\n\nLa categoría definitiva depende de la evaluación documental.";
  if(key==="compare-categories"){const keys=session.compareCategories?.length?session.compareCategories:Object.keys(categories);return keys.map(k=>k.toUpperCase()+": "+(typeof descriptions[k]==="string"&&descriptions[k].trim()?descriptions[k]:"Descripción oficial no disponible.")).join("\n\n")+"\n\nLa categoría definitiva depende de la evaluación documental.";}
