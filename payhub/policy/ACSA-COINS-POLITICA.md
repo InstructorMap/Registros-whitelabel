@@ -1,14 +1,14 @@
-# ASARI PayHub — ACSA Coins: propuesta de política monetaria (14/12/2026)
-Estado: simulación no ejecutable. No autoriza emisión, canje, cobro, inversión ni modificación de contratos.
-La configuración actual de ACSA Partners usa crédito académico interno, liquidación de comisiones ARS, bono 20%, canje máximo 20% del valor de lista, vigencia 12 meses, mínimo retiro ARS 20.000, retención 15 días. Base auditada: cero lotes, comisiones y retiros. No cambiar condiciones actuales sin aprobación.
-## Diseño candidato
-- Mantener comisiones devengadas y obligaciones contractuales en su moneda pactada. El crédito interno no es criptoactivo negociable ni dólar rescatable. Evaluar legalmente toda nueva denominación.
-- Simular 1 AC = USD 1 de referencia, con seis decimales enteros; no constituye promesa de paridad, valor de rescate ni precio de mercado. Mantener principal y bono promocional en lotes separados; el bono no es dinero, no transferible ni rescatable. No convertir comisiones por defecto.
-- Oracle central PayHub: fuente oficial BCRA A3500 para referencia, costo efectivo legal de adquisición/venta de divisa por separado, versión, fecha efectiva, sello de consulta, expiración, fallback manual aprobado/auditado. No usar una cotización vencida ni un máximo histórico unilateral. Cotización en ambos sentidos, bloqueo de operaciones ante indisponibilidad. Fuente: https://www.bcra.gob.ar/tipo-cambio-referencia-comunicacion-a-3500-tcnpm/
-- Tesorería: calcular exposición de créditos y reserva elegible, ajustar presupuesto promocional y límite de canje al margen de la operación. No contar saldos promocionales como efectivo ni afirmar cobertura si no existe. Si hay déficit, frenar nuevas emisiones y conversiones; respetar derechos ya adquiridos. No garantizar ausencia de pérdidas.
-- Canje candidato: máximo 20% de importe neto elegible, sujeto a costo conservador de prestación, impuestos, comisiones, devoluciones y contribución mínima. No cambiar beneficios pactados. Si una promoción no deja margen, no ofrecerla inicialmente. No revalorizar cuotas ya contratadas automáticamente.
-- Registro futuro: libro mayor balanceado por unidad, movimientos idempotentes append-only, huella de política/cotización, lotes, emisión y extinción, suministro circulante, pasivos, reservas conciliadas. Conciliación de pagos centralizada, acceso mínimo entre proyectos y sin duplicar secretos.
-## Evolución a criptoactivo
-No confundir crédito cerrado, stablecoin respaldada y token de mercado variable. Definir derechos, entidad emisora, reserva y custodia, circulación, auditoría de código, testnet, migración verificable sin doble emisión, prevención de abuso, tratamiento contable/tributario y revisión legal antes de hacer transferible o comercializable. Un precio de mercado no queda garantizado por un oráculo USD. En Argentina revisar Ley 27.739, RG CNV 1172/2026 y normativa aplicable PSAV/oferta pública; Ley 23.928 y contratos de consumo para cualquier reajuste. No desplegar en mainnet ni captar fondos en esta etapa.
-## Implementación de esta entrega
-Módulo puro acsa-coin-policy-preview.mjs, sin API, sin base, sin acceso a fondos, sin cotización real. Los importes/escenarios son hipotéticos. La activación requiere política explícita, revisión legal/contable, cobertura verificada y aprobación del responsable.
+# ASARI PayHub — ACSA Coins: política monetaria (14/12/2026)
+**Decisión aprobada por el responsable: 1 AC = 1 peso argentino (ARS) de crédito académico interno.** Sustituye la propuesta previa de referencia USD. Sin indexación al dólar, oráculo cambiario ni ajuste automático del saldo. No constituye dinero de curso legal, moneda negociable, promesa de rendimiento ni derecho de rescate en efectivo.
+## Reglas existentes conservadas
+- Liquidación de comisiones en ARS; conversión voluntaria a AC con bono vigente del 20%; canje hasta 20% del valor de lista elegible; vigencia 12 meses; retiro mínimo de comisiones ARS 20.000; retención 15 días.
+- Unidad contable existente AC_CENT: 100 AC_CENT = 1 AC, con equivalencia de un centavo ARS por AC_CENT. Mantener enteros exactos, sin redondeos favorables a emisión. No cambiar saldos ni contratos; no convertir comisiones automáticamente.
+- El bono promocional se registra por separado en la simulación. Ejemplo: ARS 60.000 convertidos = 60.000 AC de principal + 12.000 AC de bono = 72.000 AC.
+## Control económico
+- PayHub conserva controles propuestos de exposición en ARS, reserva elegible, margen mínimo, costos, comisiones, impuestos y devoluciones. No presumir cobertura ni garantía de ausencia de pérdidas.
+- El simulador evalúa un límite adicional sobre el importe neto y margen; no cambia condiciones adquiridas ni la regla operativa vigente del valor de lista. Su activación requiere aprobación específica.
+- La inflación puede reducir el poder adquisitivo de AC; ajustar nuevos precios y promociones cuando corresponda, sin alterar unilateralmente contratos previos.
+## Preparación para evolución futura
+Conservar libro mayor, idempotencia, trazabilidad, emisión/extinción y auditoría de suministro. Una eventual tokenización requerirá un diseño explícito de derechos, decimales, respaldo, circulación, migración sin doble emisión, revisión legal y contable y pruebas. No equivale a una cripto actual ni garantiza futura cotización de mercado.
+## Alcance
+El módulo de PayHub es una simulación no ejecutable. No cambia bases de datos, habilita emisión, canje, cobros ni transferencias. La configuración operativa existente de ACSA Partners ya usa equivalencia nominal ARS y centavos AC.
