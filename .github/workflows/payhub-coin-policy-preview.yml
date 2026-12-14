@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'payhub/policy/**'
+      - 'supabase/functions/payhub-acsa-gateway/**'
       - '.github/workflows/payhub-coin-policy-preview.yml'
   workflow_dispatch:
 permissions:
@@ -19,3 +20,4 @@ jobs:
           node-version: '22'
       - run: node payhub/policy/acsa-coin-policy-preview.test.mjs
       - run: node payhub/policy/acsa-wallet-transaction-preview.test.mjs
+      - run: node payhub/policy/acsa-provider-verification.test.mjs
