@@ -18,3 +18,4 @@ jobs:
         with:
           node-version: '22'
       - run: node payhub/policy/acsa-coin-policy-preview.test.mjs
+      - run: node payhub/policy/acsa-wallet-transaction-preview.test.mjs
