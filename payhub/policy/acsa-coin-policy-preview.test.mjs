@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import {conversionPreview,stressPreview,redemptionPreview} from "./acsa-coin-policy-preview.mjs";
+const c=conversionPreview({commissionArsCents:6000000n,arsCentsPerUsd:150000n});
+assert.equal(c.principalUnits,40000000n);assert.equal(c.promoUnits,8000000n);
+const s=stressPreview({...c,arsCentsPerUsd:180000n,eligibleReserveArsCents:6000000n});
+assert.equal(s.exposureArsCents,8640000n);assert.equal(s.shortfallArsCents,2640000n);
+const backed=stressPreview({...c,arsCentsPerUsd:180000n,eligibleReserveUsdMicros:48000000n});assert.equal(backed.shortfallArsCents,0n);
+const r=redemptionPreview({requestedUnits:c.totalUnits,availableUnits:c.totalUnits,arsCentsPerUsd:180000n,netInvoiceArsCents:6000000n,committedCostsArsCents:5000000n,minimumContributionArsCents:500000n});
+assert.ok(r.creditArsCents<=500000n&&r.withinMargin);
+const no=redemptionPreview({requestedUnits:1000000n,availableUnits:1000000n,arsCentsPerUsd:180000n,netInvoiceArsCents:10000n,committedCostsArsCents:20000n,minimumContributionArsCents:0n});assert.equal(no.units,0n);assert.equal(no.withinMargin,false);
+assert.throws(()=>conversionPreview({commissionArsCents:1n,arsCentsPerUsd:0n}));assert.throws(()=>conversionPreview({commissionArsCents:1n,arsCentsPerUsd:1n,bonusBps:2001n}));
+assert.equal(c.executable,false);assert.equal(r.executable,false);assert.equal(s.executable,false);
+console.log("PayHub AC policy preview: conversion, FX exposure, coverage, cost cap and fail-closed cases passed");
