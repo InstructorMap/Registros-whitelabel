@@ -68,6 +68,17 @@ Deno.serve(async(req:Request)=>{
     if(!initial){
      const data=await readRows("renmcycf_padron",{tenant_id:"eq."+tenant,dni:"eq."+memberDni,deleted_at:"is.null",select:"telefono,email,provincia_laboral,facebook_url,instagram_url,linkedin_url,figurar_directorio",order:"created_at.desc",limit:"1"});
      ownerProfile=data?.[0]||null;
+     if(tenant==="3a763747-4222-4565-b27b-9200d4bd17ac"&&ownerProfile){
+      const photos=await readRows("renmcycf_padron",{tenant_id:"eq."+tenant,dni:"eq."+memberDni,deleted_at:"is.null",select:"foto_perfil_url",order:"created_at.desc",limit:"20"});
+      for(const row of Array.isArray(photos)?photos:[]){
+       const path=row.foto_perfil_url;
+       if(typeof path!=="string"||!path.startsWith("wl-preaut-docs/"+tenant+"/")||path.split("/").some((part:string)=>!part||part==="."||part===".."))continue;
+       const signed=await fetch(url+"/storage/v1/object/sign/"+path.split("/").map(encodeURIComponent).join("/"),{method:"POST",headers:auth,body:JSON.stringify({expiresIn:600})});
+       if(!signed.ok)continue;
+       const result=await signed.json();const relative=result.signedURL||result.signedUrl;
+       if(typeof relative==="string"&&relative.startsWith("/object/sign/")){ownerProfile.foto_perfil_url=url+"/storage/v1"+relative;break;}
+      }
+     }
     }
     return reply({ok:true,dni:memberDni,initial,hasPin,profile:ownerProfile});
    }
