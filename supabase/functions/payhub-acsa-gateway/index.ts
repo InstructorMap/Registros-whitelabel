@@ -22,7 +22,7 @@ async function verifyPayment(orderId:string,bearer:string){
  const status=String(d.status||"");
  const approved=status==="approved"&&refund===0&&d.status_detail!=="partially_refunded";
  const classification=refund>0?(refund===paid?"refunded":"partial_refund"):status==="charged_back"?"charged_back":status==="refunded"||status==="cancelled"?"review":approved?"approved":"review";
- return response({provider:"asari-payhub",project:"acsa",orderId,matched:true,classification,amountCents:paid,refundedCents:refund,localStatus:e.localOrderStatus,eligibleForReview:approved&&e.localOrderStatus==="paid"&&e.localChargeStatus==="paid"&&e.localPaymentStatus==="approved",executable:false,checkedAt:new Date().toISOString()});
+ return response({provider:"asari-payhub",project:"acsa",orderId,chargeId:e.chargeId,paymentId:String(e.paymentId),collectorId:expected,matched:true,classification,amountCents:paid,refundedCents:refund,localStatus:e.localOrderStatus,eligibleForReview:approved&&e.localOrderStatus==="paid"&&e.localChargeStatus==="paid"&&e.localPaymentStatus==="approved",executable:false,checkedAt:new Date().toISOString()});
 }
 Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return response({error:"method"},405);

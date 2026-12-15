@@ -12,7 +12,7 @@ const b={action:"verify_payment",orderId:order};
 assert.equal((await handler(req(b,false))).status,401);admin=false;assert.equal((await handler(req(b))).status,403);admin=true;
 proofStatus=404;assert.equal((await handler(req(b))).status,404);proofStatus=200;
 configured=false;assert.equal((await handler(req(b))).status,503);configured=true;
-let d=await(await handler(req(b))).json();assert.equal(d.classification,"approved");assert.equal(d.executable,false);assert.equal(d.eligibleForReview,true);
+let d=await(await handler(req(b))).json();assert.equal(d.classification,"approved");assert.equal(d.chargeId,charge);assert.equal(d.paymentId,"123");assert.equal(d.collectorId,"456");assert.equal(d.executable,false);assert.equal(d.eligibleForReview,true);
 patch={transaction_amount_refunded:10};d=await(await handler(req(b))).json();assert.equal(d.classification,"partial_refund");assert.equal(d.eligibleForReview,false);
 for(const bad of [{collector_id:789},{external_reference:charge},{live_mode:false},{transaction_amount:1},{currency_id:"USD"},{transaction_amount_refunded:70000}]){patch=bad;assert.equal((await handler(req(b))).status,409)}
 assert.equal((await handler(req({action:"checkout"}))).status,503);
