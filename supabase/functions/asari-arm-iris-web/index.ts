@@ -13,6 +13,12 @@ Deno.serve(async req=>{
  for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>2048){await reader.cancel();return reply(413,{state:"invalid"});}chunks.push(value);}
  const bytes=new Uint8Array(size);let pos=0;for(const chunk of chunks){bytes.set(chunk,pos);pos+=chunk.length;}
  const b=JSON.parse(new TextDecoder().decode(bytes));
+ if(origin==="https://acsaedu.com.ar"&&b?.action==="proof"&&b.project==="acsa"&&typeof b.ref==="string"&&/^[a-f0-9]{64}$/.test(b.ref)){
+ const base=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!base||!key)return reply(503,{state:"unavailable"});
+ const check=await fetch(base+"/rest/v1/rpc/arm_acsa_iris_proof",{method:"POST",headers:{Authorization:"Bearer "+key,apikey:key,"Content-Type":"application/json"},body:JSON.stringify({p_ref:b.ref}),redirect:"error",signal:AbortSignal.timeout(6000)});
+ if(!check.ok)return reply(503,{state:"unavailable"});
+ return reply(200,await check.json());
+ }
  if(!b||typeof b!=="object"||!["start","read","send","withdraw"].includes(b.action)||typeof b.token!=="string"||!/^[0-9a-f]{64}$/.test(b.token)||typeof b.project!=="string"||b.project!==origins.get(origin))return reply(400,{state:"invalid"});
  const payload=b.action==="start"?{token:b.token,topic:b.topic,consent:b.consent,adult:b.adult,website:b.website}:b.action==="send"?{token:b.token,message:b.message,message_id:b.message_id}:{token:b.token};
  const base=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!base||!key)return reply(503,{state:"unavailable"});

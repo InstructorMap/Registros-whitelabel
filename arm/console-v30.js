@@ -563,5 +563,54 @@ function installAcsaResearch(){
 }
 installAcsaResearch();
 
+// Counts only. Never send thread text or student identifiers to the console.
+function installAcsaFunnel(){
+ const box=document.createElement("details");box.className="tile";box.hidden=true;
+ const summary=document.createElement("summary"),root=document.createElement("div");
+ summary.textContent="IRIS · MIDAS · RÉGULUS — Consultas, inscripciones y pagos";
+ box.append(summary,root);el("arm-global").after(box);
+ let epoch=0;
+ const names={"ciencias":"Fundamentos de ciencias de la salud","deportivo":"Paramédico Deportivo","geriatria":"Emergencias geriátricas","imv":"Gestión de Incidentes con Múltiples Víctimas","instructor":"Instructor de emergencias: didáctica y simulación","obstetricia":"Emergencias obstétricas","pap":"Primeros auxilios psicológicos","paramedico":"Paramédico Profesional","pediatria":"Emergencias pediátricas y neonatales","pru":"Primer Respondiente Urbano","rcp":"RCP, DEA y Primeros Auxilios","rescate":"Rescate urbano y vehicular: coordinación sanitaria","roe":"Radiooperador de Emergencias","sva":"Soporte Vital Avanzado","tecc":"Medicina Táctica Urbana (TECC)","trauma":"Atención del Trauma Prehospitalario"};
+ document.addEventListener("arm:module",({detail})=>{
+ box.hidden=detail.project!=="acsa";
+ if(box.hidden){epoch++;box.open=false;root.replaceChildren()}
+ });
+ new MutationObserver(()=>{if(el("dashboard").hidden){epoch++;box.hidden=true;box.open=false;root.replaceChildren()}}).observe(el("dashboard"),{attributes:true,attributeFilter:["hidden"]});
+ box.ontoggle=async()=>{
+ const n=++epoch;root.replaceChildren();if(!box.open||box.hidden)return;
+ root.textContent="Consultando MIDAS…";
+ try{
+ const {data,error}=await deadline(db.rpc("arm_acsa_iris_funnel"));
+ if(n!==epoch||box.hidden||!snapshot)return;
+ if(error||!Array.isArray(data?.courses))throw Error();
+ const rows=data.courses.slice().sort((a,b)=>b.requests-a.requests||b.first_paid-a.first_paid);
+ const sum=k=>rows.reduce((v,r)=>v+r[k],0);
+ const linked=sum("linked"),applied=sum("applied"),contracts=sum("contracts"),paid=sum("paid");
+ root.replaceChildren();
+ const time=new Date(data.observed);
+ line(root,"Últimos 7 días al "+time.toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"})+" · Argentina"+(Date.now()-time.getTime()>36*3600000?" · Datos desactualizados":""));
+ const grid=document.createElement("div");grid.className="grid";root.append(grid);
+ tile(grid,"Solicitudes del catálogo",sum("requests"));
+ tile(grid,"Solicitudes con pago inicial confirmado",sum("first_paid"));
+ tile(grid,"Consultas vinculadas voluntariamente",linked);
+ tile(grid,"Solicitudes tras consulta",applied);
+ tile(grid,"Contratos tras consulta",contracts);
+ tile(grid,"Matrículas activas o completadas tras consulta",sum("activated"));
+ tile(grid,"Pagos iniciales tras consulta",paid);
+ tile(grid,"Conversión de consultas vinculadas",linked?(100*paid/linked).toLocaleString("es-AR",{maximumFractionDigits:1})+" %":"Sin muestra");
+ const leaders=rows.filter(r=>r.requests&&r.requests===rows[0].requests);
+ line(root,leaders.length?"Mayor demanda por solicitudes · "+leaders.map(r=>names[r.course]||r.course).join(" y ")+" ("+leaders[0].requests+" por curso).":"Sin solicitudes en el período.");
+ line(root,linked?"Seguimiento de IRIS · "+(linked-applied)+" sin solicitud posterior · "+(applied-contracts)+" con solicitud sin contrato · "+(contracts-paid)+" con contrato sin pago inicial confirmado.":"Todavía no hay consultas vinculadas. Las solicitudes generales no se atribuyen a IRIS.");
+ line(root,"RÉGULUS · "+(!linked?"Revisar la cobertura de la medición antes de evaluar ventas.":contracts>paid?"Revisar el estado de las órdenes antes de sugerir un nuevo pago.":applied>contracts?"Verificar si hay dificultades al elegir el plan.":linked>applied?"Revisar dudas de inscripción en la bandeja de IRIS.":"Seguir la evolución del próximo corte."));
+ const details=document.createElement("details"),title=document.createElement("summary");title.textContent="Detalle por curso";details.append(title);
+ for(const r of rows)line(details,(names[r.course]||r.course)+" · "+r.requests+" solicitudes · "+r.first_paid+" con pago inicial. IRIS · "+r.linked+" vinculadas · "+r.applied+" solicitudes · "+r.contracts+" contratos · "+r.paid+" pagos iniciales.");
+ root.append(details);
+ line(root,"Se cuenta inscripción o pago total aprobado, una vez por solicitud. Las cuotas posteriores y las operaciones en revisión quedan fuera. Las etapas pendientes pueden cambiar. Los cortes diarios se superponen.");
+ }catch{if(n===epoch)root.textContent="Corte no disponible. Volvé a abrir para reintentar."}
+ };
+}
+installAcsaFunnel();
+
+
 refresh();
 })();
