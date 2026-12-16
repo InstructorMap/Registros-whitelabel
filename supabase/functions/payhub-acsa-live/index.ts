@@ -69,7 +69,7 @@ Deno.serve(async req=>{
  try{
  const back=b.kind==="tariff"?"https://acsaedu.com.ar/aranceles.html":"https://acsaedu.com.ar/pagos.html";
  const ref="acsa-live-"+b.order_id,cap=await mac("acsa-notify-v1:"+b.order_id);
- const pref=await mp("/checkout/preferences","POST",{items:[{id:b.order_id,title:b.kind==="tariff"?"ACSA - Arancel":"ACSA - Curso",quantity:1,currency_id:"ARS",unit_price:b.amount_cents/100}],external_reference:ref,notification_url:base+"/functions/v1/payhub-acsa-live?acsa_notify=1&source_news=webhooks&acsa_order="+b.order_id+"&acsa_key="+cap,back_urls:{success:back,pending:back,failure:back},auto_return:"approved",expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:b.expires_at,payment_methods:{installments:b.installments}});
+ const pref=await mp("/checkout/preferences","POST",{items:[{id:b.order_id,title:b.kind==="tariff"?"ACSA - Arancel":"ACSA - Curso",quantity:1,currency_id:"ARS",unit_price:b.amount_cents/100}],external_reference:ref,notification_url:base+"/functions/v1/payhub-acsa-live?acsa_notify=1&source_news=webhooks&acsa_order="+b.order_id+"&acsa_key="+cap,back_urls:{success:back+"?payment_return=success",pending:back+"?payment_return=pending",failure:back+"?payment_return=failure"},auto_return:"approved",expires:true,expiration_date_from:new Date().toISOString(),expiration_date_to:b.expires_at,payment_methods:{installments:b.installments}});
  if(String(pref.collector_id)!==seller||pref.external_reference!==ref||typeof pref.id!=="string")throw Error("preference_mismatch");
  const href=checkout(pref.init_point),rows=await patch(b.order_id,{status:"checkout",preference_id:pref.id,checkout_url:href},"&status=eq.creating");
  if(rows?.length!==1)throw Error("binding");
