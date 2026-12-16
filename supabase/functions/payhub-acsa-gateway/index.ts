@@ -13,11 +13,15 @@ async function verifyPayment(orderId:string,bearer:string){
  if(!proof.ok)return response({error:"evidence_unavailable"},503);
  const e=await proof.json();
  if(e.orderId!==orderId||!uuid(e.chargeId)||!numeric(e.paymentId)||!numeric(e.collectorId)||e.currency!=="ARS"||!Number.isSafeInteger(e.amountCents)||e.amountCents<=0||!["paid","review"].includes(e.localOrderStatus)||!["paid","review"].includes(e.localChargeStatus))return response({error:"invalid_evidence"},409);
- const token=Deno.env.get("MP_ACCESS_TOKEN")||"",expected=Deno.env.get("MP_COLLECTOR_ID")||"";
- if(!token||!numeric(expected)||String(e.collectorId)!==expected)return response({error:"merchant_unverified"},503);
+ const token=Deno.env.get("MP_ACCESS_TOKEN")||"",configured=Deno.env.get("MP_COLLECTOR_ID")||"";
+ if(!token||token.startsWith("TEST-"))return response({error:"merchant_unverified"},503);
+ const who=await fetch("https://api.mercadopago.com/users/me",{headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(8000)});
+ if(!who.ok)return response({error:"merchant_unverified"},503);
+ const m=await who.json(),expected=String(m?.id??"");
+ if(!numeric(expected)||m?.site_id!=="MLA"||(Array.isArray(m?.tags)&&m.tags.includes("test_user"))||(configured&&configured!==expected)||String(e.collectorId)!==expected)return response({error:"merchant_unverified"},503);
  const r=await fetch("https://api.mercadopago.com/v1/payments/"+e.paymentId,{headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(10000)});
  if(!r.ok)return response({error:"provider_unavailable"},503);
- const d=await r.json(),paid=cents(d.transaction_amount),refund=cents(d.transaction_amount_refunded);
+ const d=await r.json(),paid=cents(d.transaction_amount),refund=cents(d.transaction_amount_refunded??0);
  if(String(d.id)!==String(e.paymentId)||d.live_mode!==true||d.currency_id!=="ARS"||![orderId,"acsa-live-"+orderId].includes(d.external_reference)||String(d.collector_id)!==expected||paid!==e.amountCents||refund===null||refund>paid)return response({error:"payment_mismatch"},409);
  const status=String(d.status||"");
  const approved=status==="approved"&&refund===0&&d.status_detail!=="partially_refunded";
