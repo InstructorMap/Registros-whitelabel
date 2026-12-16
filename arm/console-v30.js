@@ -156,26 +156,130 @@ async function loadIrisInsights(key,note,root){
  line(root,"Sin medición de objeciones por conversación ni atribución de ventas. No se infieren preferencias de clientes a partir de borradores.");
  }catch{if(current())note.textContent="No se pudieron consultar los indicadores de ARGOS.";}
 }
+// ACSA only. No network, persistence, or model calls. Course names from the public catalog.
+const acsaTitles=["Fundamentos de ciencias de la salud","Paramédico Deportivo","Emergencias geriátricas","Gestión de Incidentes con Múltiples Víctimas","Instructor de emergencias: didáctica y simulación","Emergencias obstétricas","Primeros auxilios psicológicos","Paramédico Profesional","Emergencias pediátricas y neonatales","Primer Respondiente Urbano","RCP, DEA y Primeros Auxilios","Rescate urbano y vehicular: coordinación sanitaria","Radiooperador de Emergencias","Soporte Vital Avanzado","Medicina Táctica Urbana (TECC)","Atención del Trauma Prehospitalario"];
+function acsaClean(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+function acsaAssess(row){
+ const visitor=row.messages.filter(m=>m.sender==="visitor").map(m=>acsaClean(m.text));
+ const q=visitor.at(-1)||"";
+ const stop=/\b(no (me )?(deseo (inscribirme|recibir|continuar)|gracias|vuelvan a contactar|contacten|escriban|interesa|quiero (inscribirme|anotarme|seguir|continuar|recibir|comprar|que me contacten))|dar(me)? de baja|baja de (mi |la )?inscripcion|dejen de (escribirme|contactarme)|no quiero mas mensajes|no me manden|borrar mis datos|retiro (mi |el )?consentimiento|cancelar (mi |la )?inscripcion)\b/;
+ if(visitor.some(t=>stop.test(t)))return {kind:"Retiro o desistimiento",why:"Revisá el pedido antes de cualquier contacto.",issues:[],course:"",draft:"",rank:0};
+ let course="";
+ for(const t of visitor.slice().reverse()){
+ const aliases={paramedico:"Paramédico Profesional",deportivo:"Paramédico Deportivo",rcp:"RCP, DEA y Primeros Auxilios",radiooperador:"Radiooperador de Emergencias",tecc:"Medicina Táctica Urbana (TECC)",sva:"Soporte Vital Avanzado"};
+ const matches=acsaTitles.filter(title=>t.includes(acsaClean(title)));
+ for(const [token,name] of Object.entries(aliases))if(t.split(" ").includes(token)&&!matches.includes(name)&&!(token==="paramedico"&&t.includes("deportivo")))matches.push(name);
+ if(matches.length){if(matches.length===1)course=matches[0];break}
+ if(/\botr[oa] (curso|formacion)|cambiar de curso/.test(t))break;
+ }
+ const paid=/\b(ya (lo )?(pague|abone|compre|estoy inscript[oa])|me (cobraron|debitaron)|pago (pendiente|aprobado|duplicado)|doble cobro|reintegro|reembolso|devolucion|comprobante)\b/.test(q);
+ const pay=/\b(no (puedo|pude|me deja|logro|me permite) (pagar|abonar)|(tarjeta |pago |me )?rechaz\w*|pago (fall\w*|denegado)|error (en |al |de )?(el )?(pago|pagar)|no (abre|funciona) mercado pago)\b/.test(q);
+ const access=/\b(no (puedo|pude|me deja|logro) (entrar|acceder|ingresar|registrarme|crear|verificar)|sin acceso|bloquead\w*|no (me )?llega|olvide (la |mi )?(clave|contrasena))\b/.test(q);
+ const price=/\b(no (me alcanza|llego|puedo costearlo)|se me (va|hace)|muy caro|demasiado caro|fuera de (mi )?presupuesto|no puedo pagar (todo|tanto|el total)|me resulta caro)\b/.test(q);
+ const cost=/\b(precios?|cuotas?|arancel\w*|descuent\w*|beneficios?|financia\w*|valor|cuanto (sale|cuesta)|costo|medios de pago)\b/.test(q);
+ const schedule=/\b(horarios?|tiempo|practicas?|presencial\w*|turnos?|modalidad|virtual|duracion)\b/.test(q);
+ const cert=/\b(titulo|oficial|certific\w*|habilit\w*|validez|matricula|diploma)\b/.test(q);
+ const enrollment=/\b(quiero|deseo|necesito|como (puedo|hago para)) (inscrib\w*|anotar\w*|pagar|abonar|comprar|matricular\w*)|como me (anoto|inscribo)|link (de |para )?(pago|pagar|inscripcion)/.test(q);
+ const doubtful=/\b(solo (consulto|averiguo|estoy averiguando)|todavia no|mas adelante|estoy comparando|aun no|no estoy segur\w*)\b/.test(q);
+ const institutional=row.topic==="institution"||/\b(convenio|mi institucion|mi empresa)\b/.test(q);
+ const issues=[];
+ if(paid)issues.push("Pago o inscripción previa");
+ if(pay&&!price)issues.push("Dificultad para pagar");
+ if(access)issues.push("Acceso o verificación");
+ if(price)issues.push("Presupuesto");
+ if(cost&&!price)issues.push("Consulta de aranceles");
+ if(schedule)issues.push("Cursada o prácticas");
+ if(cert)issues.push("Alcance del certificado");
+ let kind="Exploración",why="No hay una decisión explícita.",rank=4;
+ if(paid){kind="Posventa";why="Menciona un pago o una inscripción previa.";rank=1}
+ else if(pay&&!price||access){kind="Necesita ayuda";why="Describe un problema para avanzar.";rank=1}
+ else if(institutional){kind="Institucional";why="Consulta para una organización.";rank=3}
+ else if(!doubtful&&(enrollment||row.topic==="individual")){kind="Intención de inscripción";why=enrollment?"Pidió avanzar en el último mensaje.":"Seleccionó «Quiero inscribirme».";rank=2}
+ else if(cost||price||schedule||cert||doubtful){kind="En evaluación";why="Consulta condiciones o está comparando opciones.";rank=3}
+ const subject=course?" sobre "+course:"";
+ const intro="¡Hola! Gracias por consultar"+subject+". ";
+ let body;
+ if(paid&&/reintegro|reembolso|devolucion/.test(q))body="Podemos revisar tu solicitud con el equipo. ¿Corresponde a una inscripción, una cuota o un pago total? No envíes datos bancarios ni comprobantes por acá.";
+ else if(paid)body="Antes de repetir el pago, revisá Mis obligaciones en el campus. ¿Qué estado figura? No compartas comprobantes ni datos bancarios por acá.";
+ else if(access)body="¿El problema aparece al crear la cuenta, verificar el correo o entrar a Mi campus? Contame qué aviso ves, sin compartir claves, códigos ni datos personales.";
+ else if(pay&&!price)body="Revisá el estado en Mis obligaciones antes de volver a pagar. ¿El inconveniente apareció antes de abrir Mercado Pago o durante el pago? No envíes datos bancarios.";
+ else if(institutional)body="¿Qué formación buscan para el equipo y cuántas personas participarían aproximadamente? Con eso podemos orientar la propuesta.";
+ else if(cert)body="La formación es privada y el certificado requiere aprobación académica. No equivale a un título oficial ni habilita el ejercicio profesional. ¿Para qué objetivo necesitás la capacitación?";
+ else if(price||cost)body="Podés comparar el pago total con el plan mensual en Aranceles con tu cuenta verificada. En el plan mensual abonás primero la inscripción, luego las cuotas y al finalizar la gestión documental. "+(course?"¿Querés ayuda para revisar el plan?":"¿Qué curso te interesa?");
+ else if(schedule)body="La carga horaria figura en el programa. Las prácticas supervisadas requieren confirmación del equipo académico. ¿Qué modalidad y horarios necesitás?";
+ else if(rank===2)body="Para inscribirte, entrá a Mi campus con tu cuenta verificada, elegí la formación y revisá el plan en Aranceles antes de pagar. ¿Ya tenés una cuenta o necesitás ayuda para crearla?";
+ else body=course?"¿Qué te gustaría conocer del programa, las cuotas o el proceso de inscripción?":"¿Qué formación te interesa y qué te gustaría aprender?";
+ return {kind,why,rank,issues,course,draft:intro+body};
+}
+function acsaSignal(card,info,example=false){
+ const heading=document.createElement("h3");
+ heading.textContent=info.kind+(info.course?" · "+info.course:"");
+ card.append(heading);
+ line(card,info.why);
+ if(info.issues.length)line(card,"Temas para revisar · "+info.issues.join(" · "));
+ if(example&&info.draft)line(card,"Borrador · "+info.draft);
+}
+function acsaTriage(rows,root,counts){
+ const data=new Map(rows.map(r=>[r,acsaAssess(r)]));
+ const open=rows.filter(r=>r.status==="waiting");
+ const number=rank=>open.filter(r=>data.get(r).rank===rank).length;
+ tile(counts,"Con intención de inscripción",number(2));
+ tile(counts,"Ayuda o posventa",number(1));
+ tile(counts,"Retiros para revisar",number(0));
+ rows.sort((a,b)=>Number(b.status==="waiting")-Number(a.status==="waiting")||(a.status==="waiting"?data.get(a).rank-data.get(b).rank||Date.parse(a.updated_at)-Date.parse(b.updated_at):0));
+ const description=document.createElement("p");description.className="muted";
+ description.textContent="IRIS ordena las consultas pendientes por retiro, asistencia e intención de inscripción. Interpreta el motivo y el último mensaje del visitante con reglas locales. Revisá el contexto antes de responder. Los conteos corresponden a las conversaciones visibles.";
+ root.append(description);
+ const examples=document.createElement("details"),summary=document.createElement("summary");
+ summary.textContent="Ver ejemplos de clasificación y borradores";examples.append(summary);
+ for(const text of ["Quiero inscribirme en Paramédico Profesional","No puedo pagar el curso de RCP","Ya pagué y no figura en el campus","No me contacten más"]){
+ const card=document.createElement("div");card.className="tile";line(card,"Ejemplo · "+text);
+ acsaSignal(card,acsaAssess({topic:"other",messages:[{sender:"visitor",text}]}),true);examples.append(card);
+ }
+ root.append(examples);
+ const filter=document.createElement("select"),label=document.createElement("label");label.textContent="Filtrar conversaciones";
+ filter.add(new Option("Todas las conversaciones",""));
+ filter.add(new Option("Pendientes de respuesta","waiting"));
+ filter.add(new Option("Con obstáculos de acceso, pago o presupuesto","blocked"));
+ for(const k of new Set(Array.from(data.values(),x=>x.kind)))filter.add(new Option(k,k));
+ label.append(filter);const visible=document.createElement("p");visible.setAttribute("role","status");
+ if(rows.length)root.append(label,visible);
+ const cards=new Map();
+ filter.onchange=()=>{let n=0;for(const [r,card] of cards){
+ const info=data.get(r);
+ card.hidden=!(filter.value===""||filter.value===info.kind||filter.value==="waiting"&&r.status==="waiting"||filter.value==="blocked"&&(info.kind==="Necesita ayuda"||info.issues.includes("Presupuesto")));
+ if(!card.hidden)n++;
+ }visible.textContent=n+" de "+rows.length+" conversaciones";};
+ return {data,cards};
+}
+function acsaDraft(form,input,info){
+ if(!info.draft)return;
+ const apply=document.createElement("button");apply.type="button";apply.className="secondary";apply.textContent="Usar borrador de IRIS";
+ const preview=document.createElement("p");preview.textContent=info.draft;
+ apply.onclick=()=>{if(input.value.trim()&&!confirm("¿Reemplazar tu texto por el borrador de IRIS?"))return;input.value=info.draft;input.focus()};
+ form.append(preview,apply);
+}
 async function loadIrisWebInbox(key,note,root){
  const session=seq,request=irisSeq;const current=()=>session===seq&&request===irisSeq&&snapshot&&key===el("iris-project").value&&root.isConnected;
  const rpc=async(op,payload={})=>{const {data,error}=await deadline(db.rpc("asari_arm_iris_web",{p_op:op,p_project:key,p_payload:payload}));if(error)throw error;return data;};
  note.textContent="Consultando conversaciones web…";
  try{const x=await rpc("list");if(!current())return;if(x.state!=="ready"||!Array.isArray(x.items))throw Error("unavailable");root.replaceChildren();note.textContent=(x.enabled?"Canal habilitado":"Canal en validación · recepción desactivada")+" · "+x.items.length+" conversaciones visibles.";
+ let triage;
  if(key==="acsa"){
  const counts=el("iris-counts");counts.replaceChildren();
  const waiting=x.items.filter(r=>r.status==="waiting");
  tile(counts,"Por responder",waiting.length);
- tile(counts,"Inscripciones pendientes de respuesta",waiting.filter(r=>r.topic==="individual").length);
  tile(counts,"Respondidas",x.items.filter(r=>r.status==="answered").length);
  tile(counts,"Cerradas",x.items.filter(r=>r.status==="closed").length);
- x.items.sort((a,b)=>Number(b.status==="waiting")-Number(a.status==="waiting"));
+ triage=acsaTriage(x.items,root,counts);
 }
 for(const row of x.items){const card=document.createElement("div");card.className="tile";
+ if(triage){triage.cards.set(row,card);acsaSignal(card,triage.data.get(row))}
  if(key==="acsa")line(card,"ACSA · "+new Date(row.updated_at).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires"})+" · vence "+new Date(row.expires_at).toLocaleDateString("es-AR"));
- line(card,({individual:key==="acsa"?"Interés en inscripción":"Matriculación",institution:"Institución",other:"Otra consulta"}[row.topic]||"Consulta")+" · "+({waiting:"Pendiente",answered:"Respondida",closed:"Cerrada"}[row.status]||row.status));for(const m of row.messages||[])line(card,(m.sender==="visitor"?"Visitante: ":"Equipo: ")+String(m.text));
- if(x.enabled&&row.status!=="closed"){const form=document.createElement("form"),label=document.createElement("label"),input=document.createElement("input"),send=document.createElement("button"),close=document.createElement("button");label.textContent="Respuesta sin datos sensibles";input.required=true;input.maxLength=500;input.minLength=2;label.append(input);send.type="submit";send.textContent="Responder en chat web";close.type="button";close.textContent="Cerrar conversación";close.className="secondary";let pending=null;
- const act=async(op)=>{if(busy||!current())return;busy=true;send.disabled=close.disabled=true;try{const payload={id:row.id,expected_updated_at:row.updated_at};if(op==="reply"){const message=input.value.trim();if(!pending||pending.message!==message)pending={message,message_id:crypto.randomUUID()};Object.assign(payload,pending,{confirmed:true});}const y=await rpc(op,payload);if(!y.ok)throw Error("not saved");if(current())await loadIrisWebInbox(key,note,root);}catch{if(current())note.textContent="No se confirmó el cambio. Actualizá la bandeja antes de reintentar.";}finally{busy=false;send.disabled=close.disabled=false;}};
- form.onsubmit=e=>{e.preventDefault();if(confirm("¿Enviar esta respuesta al chat web del visitante?"))act("reply");};close.onclick=()=>{if(confirm("¿Cerrar esta conversación?"))act("close");};form.append(label,send,close);card.append(form);}
+ line(card,({individual:key==="acsa"?"Motivo inicial · Inscripción":"Matriculación",institution:"Institución",other:"Otra consulta"}[row.topic]||"Consulta")+" · "+({waiting:"Pendiente",answered:"Respondida",closed:"Cerrada"}[row.status]||row.status));for(const m of row.messages||[])line(card,(m.sender==="visitor"?"Visitante: ":"Equipo: ")+String(m.text));
+ if(x.enabled&&row.status!=="closed"){const form=document.createElement("form"),label=document.createElement("label"),input=document.createElement(triage?"textarea":"input"),send=document.createElement("button"),close=document.createElement("button");if(triage){input.rows=5;if(row.status==="waiting")acsaDraft(form,input,triage.data.get(row))}label.textContent=triage?"Respuesta editable · Revisá antes de enviar":"Respuesta sin datos sensibles";input.required=true;input.maxLength=500;input.minLength=2;label.append(input);send.type="submit";send.textContent="Responder en chat web";close.type="button";close.textContent="Cerrar conversación";close.className="secondary";let pending=null;
+ const act=async(op)=>{if(busy||!current())return;busy=true;send.disabled=close.disabled=true;try{const payload={id:row.id,expected_updated_at:row.updated_at};if(op==="reply"){const message=triage?input.value.trim().replace(/\s+/g," "):input.value.trim();if(!pending||pending.message!==message)pending={message,message_id:crypto.randomUUID()};Object.assign(payload,pending,{confirmed:true});}const y=await rpc(op,payload);if(!y.ok)throw Error("not saved");if(current())await loadIrisWebInbox(key,note,root);}catch{if(current())note.textContent="No se confirmó el cambio. Actualizá la bandeja antes de reintentar.";}finally{busy=false;send.disabled=close.disabled=false;}};
+ form.onsubmit=e=>{e.preventDefault();if(triage&&input.value.trim().length<2){note.textContent="Escribí una respuesta antes de enviar.";return}if(confirm("¿Enviar esta respuesta al chat web del visitante?"))act("reply");};close.onclick=()=>{if(confirm("¿Cerrar esta conversación?"))act("close");};form.append(label,send,close);card.append(form);}
  root.append(card);}if(!x.items.length)line(root,"No hay mensajes web recibidos.");
  }catch{if(current())note.textContent="No se pudo consultar el canal web.";}
 }
