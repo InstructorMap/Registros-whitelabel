@@ -51,9 +51,9 @@ Deno.serve(async req=>{
   if(!o.preference_id||o.status==="creating")return answer({error:"not_bound"},503);
   const status=refund>0?"refunded":String(p.status);
   if(!["approved","pending","in_process","authorized","rejected","cancelled","refunded","charged_back","in_mediation"].includes(status))return answer({error:"payment_status"},409);
-  const result=await settle({action:"settle",order_id:id,kind:o.kind,payment_id:pid,status,amount_cents:amount,collector:seller});
+  const result=await settle({action:"settle",order_id:id,kind:o.kind,payment_id:pid,status,amount_cents:amount,refund_cents:refund,collector:seller});
   if(["activated","applied","already_applied"].includes(result.result)){
-    if(o.paid_payment_id&&o.paid_payment_id!==pid)await patch(id,{status:"review"});
+    if(o.status==="review"||(o.paid_payment_id&&o.paid_payment_id!==pid))await patch(id,{status:"review"});
     else await patch(id,{status:"paid",paid_payment_id:pid});
   }else if(String(result.result).startsWith("review_"))await patch(id,{status:"review"});
   return answer({received:true,result:result.result});
