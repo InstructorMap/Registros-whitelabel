@@ -611,6 +611,52 @@ function installAcsaFunnel(){
 }
 installAcsaFunnel();
 
+// Daily ACSA controls. Single read per project selection, with manual refresh.
+function installAcsaWatch(){
+ const panel=document.createElement("section"),head=document.createElement("h3"),status=document.createElement("p"),body=document.createElement("div"),refresh=document.createElement("button");
+ panel.hidden=true;panel.className="tile";head.textContent="ACSA · Supervisión diaria";
+ refresh.type="button";refresh.className="secondary";refresh.textContent="Actualizar controles";
+ status.setAttribute("role","status");panel.append(head,status,body,refresh);
+ el("arm-global").after(panel);
+ let serial=0;
+ function reset(){serial++;panel.hidden=true;body.replaceChildren();status.textContent="";refresh.disabled=false}
+ async function read(){
+ const n=++serial;
+ refresh.disabled=true;status.textContent="Verificando el último ciclo…";body.replaceChildren();
+ try{
+ const {data:r,error}=await deadline(db.rpc("arm_acsa_watch"));
+ if(n!==serial||!snapshot||panel.hidden)return;
+ if(error||!r||!Array.isArray(r.alerts))throw Error();
+ const day=r.cycle_day.split("-").reverse().join("/");
+ status.textContent="Ciclo del "+day+" · "+r.agents_done+"/7 agentes · "+r.failed+" fallos · "+r.duplicates+" duplicados";
+ for(const alert of r.alerts){const p=document.createElement("p");p.setAttribute("role","alert");p.textContent="Revisar · "+alert;body.append(p)}
+ if(!r.alerts.length)line(body,"Sin alertas en los controles del ciclo.");
+ const grid=document.createElement("div");grid.className="grid";body.append(grid);
+ tile(grid,"Consultas por responder",r.waiting);
+ tile(grid,"Órdenes de pago abiertas",r.metrics?.collection_open_checkout_orders??"Sin corte");
+ tile(grid,"Cargos verificados",r.metrics?.collection_verified_charges??"Sin corte");
+ if(r.metrics?.collection_open_checkout_orders>0)line(body,"Hay órdenes abiertas. Revisá el estado del pago antes de sugerir otro intento.");
+ const detail=document.createElement("details"),label=document.createElement("summary");
+ label.textContent="Cupos compartidos y vencimientos";detail.append(label);
+ for(const [name,p] of Object.entries(r.providers)){
+ const date=p.until?new Date(p.until).toLocaleString("es-AR",{timeZone:"America/Argentina/Buenos_Aires",dateStyle:"short",timeStyle:"short"}):"sin fecha";
+ line(detail,name+" · "+(p.enabled?"Habilitado":"Inactivo")+" · "+p.daily+"/"+p.daily_limit+" hoy · "+p.monthly+"/"+p.monthly_limit+" este mes · Vencimiento "+date+" ART");
+ }
+ line(detail,"Cupos por día y mes UTC. Las consultas son asistidas. El control de vigencia no ejecuta búsquedas ni análisis.");
+ body.append(detail);
+ }catch{if(n===serial)status.textContent="No se pudo verificar la supervisión. Reintentá la consulta."}
+ finally{if(n===serial)refresh.disabled=false}
+ }
+ refresh.onclick=read;
+ document.addEventListener("arm:module",({detail})=>{
+ if(detail.project!=="acsa"){reset();return}
+ if(panel.hidden){panel.hidden=false;read()}
+ });
+ new MutationObserver(()=>{if(el("dashboard").hidden)reset()}).observe(el("dashboard"),{attributes:true,attributeFilter:["hidden"]});
+}
+installAcsaWatch();
+
+
 
 refresh();
 })();
