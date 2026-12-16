@@ -397,5 +397,45 @@ el("midas-project").addEventListener("change",loadClose);el("midas-refresh").add
 
 el("mp-verify-form").onsubmit=async e=>{e.preventDefault();if(closeBusy||!snapshot)return;if(el("midas-project").value!=="remaep"){el("mp-verify-note").textContent="La credencial Mercado Pago actual está habilitada solo para REMAEP.";return;}if(!confirm("¿Verificaste que este identificador de pago corresponde al expediente indicado? Se consultará al proveedor y se registrará únicamente si coincide."))return;closeBusy=true;const n=closeSeq;el("mp-verify-note").textContent="Verificando con Mercado Pago…";try{const {data,error}=await deadline(db.functions.invoke("wl-verify-mp-payment",{body:{payment_id:el("mp-payment-id").value.trim(),application_id:el("mp-application-id").value.trim(),confirmed:true}}),45000);if(error||!data?.ok)throw Error("no verified");if(n!==closeSeq||!snapshot)return;await loadClose();if(snapshot&&el("midas-project").value==="remaep")el("mp-verify-note").textContent="Verificado: "+data.status+" · "+growthMoney(data.amount_minor/100,"ARS");}catch{if(n===closeSeq)el("mp-verify-note").textContent="No se pudo conciliar. Revisá el pago real, la referencia y el expediente; no se contabilizó un cobro nuevo.";}finally{closeBusy=false;}};
 
+// Mercado educativo ACSA. Las respuestas se mantienen solo en la vista abierta.
+function installAcsaResearch(){
+ const dashboard=el("dashboard"),box=document.createElement("details");
+ box.className="tile";
+ box.innerHTML='<summary>ACSA · Mercado educativo · Brave y Gemini</summary><p class="muted">Cupos compartidos con REMAEP. Cada consulta se descuenta al solicitarla. Los resultados de Brave son temporales. Gemini analiza solo conteos de fuentes públicas de los últimos 30 días.</p><p data-st role="status"></p><button type="button" data-op="brave" disabled>ATLAS · Buscar cursos en Argentina</button> <button type="button" data-op="gemini" disabled>ORION · Analizar el mercado</button> <button type="button" data-op="status">Actualizar cupos</button><p data-msg role="status"></p><div data-result="brave"></div><div data-result="gemini"></div>';
+ el("arm-global").after(box);
+ const find=s=>box.querySelector(s),st=find("[data-st]"),msg=find("[data-msg]"),buttons=[...box.querySelectorAll("button")];
+ let generation=0;
+ function clear(){generation++;st.textContent=msg.textContent="";box.querySelectorAll("[data-result]").forEach(x=>x.replaceChildren());buttons.forEach(x=>x.disabled=x.dataset.op!=="status");}
+ new MutationObserver(()=>{if(dashboard.hidden){box.open=false;clear();}}).observe(dashboard,{attributes:true,attributeFilter:["hidden"]});
+ const call=async action=>{const {data,error}=await db.functions.invoke("asari-arm-acsa-research",{body:{action}});if(error||!data)throw Error();return data;};
+ const explain=s=>({rate_limited:"Cupo compartido agotado.",disabled:"Servicio pausado o autorización vencida.",key_missing:"Falta la clave del proveedor.",no_evidence:"Sin observaciones recientes.",provider_error:"El proveedor rechazó la consulta.",provider_unavailable:"El proveedor no respondió."}[s]||"No se pudo completar la consulta.");
+ async function run(op){
+ const n=++generation;buttons.forEach(x=>x.disabled=true);msg.textContent="Consultando…";
+ try{
+ if(op!=="status"){
+ const out=find('[data-result="'+op+'"]');out.replaceChildren();
+ const r=await call(op);if(n!==generation||!box.open)return;
+ if(r.state!=="completed")msg.textContent=explain(r.state);
+ else{
+ msg.textContent="";
+ if(op==="brave"){
+ const p=document.createElement("p");p.textContent="Brave Search API · "+r.results.length+" sitios para verificar";out.append(p);
+ for(const item of r.results){const a=document.createElement("a");a.textContent=item.title;a.href=item.url;a.target="_blank";a.rel="noopener noreferrer";out.append(a,document.createElement("br"));}
+ }else for(const [k,label] of [["summary","Hipótesis"],["limitation","Limitación"],["question","Pregunta"]]){const p=document.createElement("p"),strong=document.createElement("strong");strong.textContent=label+" · ";p.append(strong,r.advice[k]);out.append(p);}
+ }
+ }else msg.textContent="";
+ const r=await call("status");if(n!==generation||!box.open)return;
+ if(r.state!=="ready"){st.textContent=explain(r.state);return;}
+ st.textContent="Brave "+r.bd+"/40 hoy · "+r.bm+"/1000 este mes. Gemini "+r.gd+"/3 hoy · "+r.gm+"/30 este mes. Muestra de "+r.facts.observaciones+" observaciones en "+r.facts.instituciones+" instituciones." + (!r.brave_key||!r.gemini_key?" Falta configurar una clave.":"")+(!r.brave||!r.gemini?" Revisá los permisos de ARM.":"");
+ buttons[0].disabled=!(r.brave&&r.brave_key&&r.bd<40&&r.bm<1000);
+ buttons[1].disabled=!(r.gemini&&r.gemini_key&&r.gd<3&&r.gm<30&&r.facts.observaciones>0);
+ }catch{if(n===generation)msg.textContent="No se pudo conectar. Revisá la sesión y actualizá los cupos.";}
+ finally{if(n===generation)buttons[2].disabled=false;}
+ }
+ box.ontoggle=()=>box.open?run("status"):clear();
+ buttons.forEach(x=>x.onclick=()=>run(x.dataset.op));
+}
+installAcsaResearch();
+
 refresh();
 })();
