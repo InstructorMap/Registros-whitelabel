@@ -18,7 +18,7 @@ async function verifyPayment(orderId:string,bearer:string){
  const r=await fetch("https://api.mercadopago.com/v1/payments/"+e.paymentId,{headers:{Authorization:"Bearer "+token},redirect:"error",signal:AbortSignal.timeout(10000)});
  if(!r.ok)return response({error:"provider_unavailable"},503);
  const d=await r.json(),paid=cents(d.transaction_amount),refund=cents(d.transaction_amount_refunded);
- if(String(d.id)!==String(e.paymentId)||d.live_mode!==true||d.currency_id!=="ARS"||d.external_reference!==orderId||String(d.collector_id)!==expected||paid!==e.amountCents||refund===null||refund>paid)return response({error:"payment_mismatch"},409);
+ if(String(d.id)!==String(e.paymentId)||d.live_mode!==true||d.currency_id!=="ARS"||![orderId,"acsa-live-"+orderId].includes(d.external_reference)||String(d.collector_id)!==expected||paid!==e.amountCents||refund===null||refund>paid)return response({error:"payment_mismatch"},409);
  const status=String(d.status||"");
  const approved=status==="approved"&&refund===0&&d.status_detail!=="partially_refunded";
  const classification=refund>0?(refund===paid?"refunded":"partial_refund"):status==="charged_back"?"charged_back":status==="refunded"||status==="cancelled"?"review":approved?"approved":"review";
