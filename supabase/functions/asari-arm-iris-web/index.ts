@@ -1,4 +1,4 @@
-const origins=new Map([["https://remaep.com","remaep"],["https://www.remaep.com","remaep"],["https://instructormap.github.io","remaep"],["https://renmcycf.com.ar","renmcycf"],["https://www.renmcycf.com.ar","renmcycf"]]);
+const origins=new Map([["https://acsaedu.com.ar","acsa"],["https://www.acsaedu.com.ar","acsa"],["https://remaep.com","remaep"],["https://www.remaep.com","remaep"],["https://instructormap.github.io","remaep"],["https://renmcycf.com.ar","renmcycf"],["https://www.renmcycf.com.ar","renmcycf"]]);
 Deno.serve(async req=>{
  const origin=req.headers.get("origin")||"";
  if(!origins.has(origin))return new Response(null,{status:403});
