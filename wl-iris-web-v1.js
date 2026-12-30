@@ -353,7 +353,7 @@ async function init(){
  document.addEventListener("focusout",scheduleSuggestion);
  document.addEventListener("visibilitychange",scheduleSuggestion);
  window.addEventListener("pagehide",()=>{cancelAnimationFrame(suggestionFrame);cancelSuggestion();});
- function visibility(){if(!eligible()){session=freshSession();currentCategory="";context="general";clearGuide();clearFeedback();}const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special()||["seccion-inscripcion","seccion-portafolio","seccion-tracking"].includes(active);document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();const help=document.getElementById("wl-iris-inline-help");if(help){help.hidden=special()||!eligible();if(help.hidden)help.open=false;}scheduleSuggestion();}
+ function visibility(){if(!eligible()){session=freshSession();currentCategory="";context="general";clearGuide();clearFeedback();}const active=document.querySelector(".page-section.active-section")?.id;launch.hidden=!eligible()||special();document.documentElement.classList.toggle("wl-iris-contact-active",!launch.hidden);if(launch.hidden)closeDialog();const help=document.getElementById("wl-iris-inline-help");if(help){help.hidden=special()||!eligible();if(help.hidden)help.open=false;}scheduleSuggestion();}
  launch.addEventListener("click",()=>{if(!eligible()||special()||launch.hidden)return;const topic=suggestedTopic;signal("open");cancelSuggestion();render(topic|| (session.topic==="home"?"home":"resume"));dialog.showModal();close.focus();});
  close.addEventListener("click",()=>{
   if(closeTimer)return;voiceController?.stop();cancelQuery();setVisual("despedida");reply.textContent="¡Hasta pronto! Estoy disponible cuando me necesites.";options.replaceChildren();closeTimer=setTimeout(()=>{closeTimer=0;closeDialog();},motion.matches?0:850);
@@ -380,7 +380,78 @@ async function init(){
  window.addEventListener("wl:service-change",visibility);window.addEventListener("popstate",visibility);window.addEventListener("hashchange",visibility);
  // Section switches are not guaranteed to emit a custom event in every white-label tenant.
  const observer=new MutationObserver(()=>{visibility();if(guideTarget&&!guideTarget.closest(".page-section.active-section"))clearGuide();const feedback=document.getElementById("wl-iris-feedback");if(feedback&&!document.getElementById(feedback.dataset.section)?.closest(".page-section.active-section"))clearFeedback();});for(const section of document.querySelectorAll(".page-section"))observer.observe(section,{attributes:true,attributeFilter:["class"]});
+ irisStage({dlg:dialog,launch,body,head,title,close,face:character,mini:avatar,reply,options,form:question,mic,status:voiceStatus,stop:()=>voiceController?.stop(),logo,contact:()=>contactHref("float-wpp"),rest:asset("reposo"),guide:()=>{
+ const id=document.querySelector(".page-section.active-section")?.id||"seccion-inicio";
+ const task=guidanceTargets[id];
+ if(id==="seccion-tracking")return ["Revisá el estado de tu trámite en la sección de seguimiento. No compartas tu DNI con IRIS.","Volver al seguimiento",closeDialog];
+ if(id==="seccion-portafolio")return ["Consultá tus documentos en el portafolio.","Volver al portafolio",closeDialog];
+ if(task)return [task.text,"Mostrar dónde seguir",()=>navigate(id)];
+ return ["¿Qué trámite querés realizar?","Explorar categorías",()=>navigate("seccion-categorias")]
+ }});
  visibility();
+}
+function irisStage({dlg,launch,body,head,title,close,face,mini,reply,options,form,mic,status,stop,guide,contact,rest,picker,logo}){
+ const style=document.createElement("style");style.textContent="button.irisOrb.irisOrb{position:fixed;z-index:999;right:12px;bottom:calc(var(--dock,70px) + 12px + env(safe-area-inset-bottom));border-radius:50%;background:#03262c;padding:0;width:60px;height:60px;border:2px solid #ebc47b;overflow:hidden;box-shadow:0 4px 15px #0005;cursor:pointer}button.irisOrb.irisOrb img{width:100%;height:100%;object-fit:cover}button.irisOrb.irisOrb:hover{transform:scale(1.05)}.iris-open,.iris-open body{overflow:hidden}dialog.irisStage.irisStage[open]{display:flex;flex-direction:column;position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow:auto;background:radial-gradient(ellipse at 50% 29%,#084047,#00191f 65%);color:white;border:none;border-radius:0;font:16px/1.4 system-ui;color-scheme:dark}\ndialog.irisStage.irisStage *{box-sizing:border-box}dialog.irisStage.irisStage [hidden]{display:none!important}dialog.irisStage.irisStage :is(main,header,footer,nav){display:flex;position:static;background:none;border:none;align-items:center;margin:0 auto;padding:0 16px;width:100%;max-width:620px;box-shadow:none;flex:none;height:auto;min-height:0}\ndialog.irisStage.irisStage button,dialog.irisStage.irisStage a{display:inline-flex;justify-content:center;align-items:center;gap:4px;cursor:pointer;min-height:44px;min-width:44px;width:auto;margin:0;padding:6px;border:none;background:none;color:#f6d28c;font:500 16px system-ui;text-decoration:none;box-shadow:none}\ndialog.irisStage.irisStage header{justify-content:space-between;padding-block:6px}dialog.irisStage.irisStage header button{font-size:28px}dialog.irisStage.irisStage b{display:flex;align-items:center;gap:9px;font:bold 25px Georgia}dialog.irisStage.irisStage b img{width:36px;height:36px}\ndialog.irisStage.irisStage main{flex-direction:column;justify-content:safe center;flex:1 0 auto;text-align:center}\ndialog.irisStage.irisStage .irFace{height:min(37dvh,85vw,380px);width:auto;max-width:100%;object-fit:contain;mask-image:radial-gradient(ellipse 65% 68% at 50% 42%,black 54%,transparent 96%);margin-bottom:-2vh}\ndialog.irisStage.irisStage strong{font:bold 32px Georgia;letter-spacing:3px;color:#f7cf81;position:relative}\ndialog.irisStage.irisStage #ir-log{max-height:24dvh;overflow:auto;width:100%;scrollbar-width:thin}dialog.irisStage.irisStage p{color:#cbdadd;font:16px/1.4 system-ui;margin:8px auto;max-width:480px}dialog.irisStage.irisStage p:last-child{color:white;font:clamp(21px,3.1dvh,30px)/1.22 Georgia}dialog.irisStage.irisStage p:last-child:not(:first-child){font:19px/1.4 system-ui}\ndialog.irisStage.irisStage #ir-next{text-decoration:underline;text-underline-offset:4px}dialog.irisStage.irisStage section{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding:5px;max-height:26dvh;overflow:auto}dialog.irisStage.irisStage section button{border:1px solid #d7bc8055;border-radius:22px;padding:8px 12px;font-size:14px}dialog.irisStage.irisStage form{display:flex;width:100%;gap:6px;margin:6px auto}dialog.irisStage.irisStage input{min-width:0;flex:1;background:#ffffff10;border:1px solid #ffffff80;border-radius:14px;color:white;font:16px system-ui;padding:12px}\ndialog.irisStage.irisStage footer{flex-direction:column;padding-bottom:8px}dialog.irisStage.irisStage nav{justify-content:space-around;margin:10px auto 2px}dialog.irisStage.irisStage nav>*{color:white;flex-direction:column;min-width:80px;font-size:14px}dialog.irisStage.irisStage .irMic{background:linear-gradient(120deg,#ffe9a8,#d89b41);color:#00222b;border-radius:50%;width:clamp(68px,10dvh,94px);min-width:0;aspect-ratio:1;border:2px solid #ffdd99}.irMic svg{width:52%;height:52%}.irMic[aria-pressed=true]{box-shadow:0 0 0 6px #edbc542f}.irMic:disabled{opacity:.4}\ndialog.irisStage.irisStage small{font:italic 15px system-ui;color:white;text-align:center}#ir-wave{display:flex;gap:5px;align-items:center;height:34px}#ir-wave i{width:4px;border-radius:8px;background:#efc36e;transform:scaleY(.35)}dialog.irisStage.irisStage:is([data-phase=listening],[data-phase=speaking]) #ir-wave i{animation:irisPulse .65s infinite alternate}dialog.irisStage.irisStage[data-phase=speaking] .irFace{animation:irisGlow 1s infinite alternate}@keyframes irisPulse{to{transform:scaleY(1.2)}}@keyframes irisGlow{to{filter:brightness(1.12)}}\ndialog.irisStage.irisStage.expanded .irFace{height:12dvh;margin:0}dialog.irisStage.irisStage.expanded strong{font-size:20px}dialog.irisStage.irisStage.expanded #ir-wave{display:none}\n@media(max-height:620px){dialog.irisStage.irisStage .irFace{height:18dvh}dialog.irisStage.irisStage.expanded .irFace,dialog.irisStage.irisStage.expanded strong,dialog.irisStage.irisStage #ir-wave{display:none}dialog.irisStage.irisStage nav{margin:2px auto}dialog.irisStage.irisStage .irMic{width:54px}}\n@media(prefers-reduced-motion:reduce){dialog.irisStage.irisStage *{animation:none!important}}@media print{dialog.irisStage.irisStage,button.irisOrb.irisOrb{display:none!important}}"+`
+ dialog.irisStage.irisStage[open]{max-height:100dvh!important;max-width:100vw!important;width:100vw!important;height:100dvh!important;margin:0!important;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)!important;border:0!important;border-radius:0!important;position:fixed!important;inset:0!important;background:radial-gradient(ellipse at 50% 29%,#084047,#00191f 65%)!important;color:white!important}
+ dialog.irisStage:not([open]),.irisStage [hidden],button.irisOrb[hidden],button.irisOrb span{display:none!important}
+ body button.irisOrb.irisOrb{padding:0!important;border-radius:50%!important;width:60px!important;height:60px!important;min-width:0!important;display:block;background:#062932!important;border:2px solid #f2c976!important;bottom:calc(80px + env(safe-area-inset-bottom))!important;right:12px!important;z-index:1150}
+ button.irisOrb.irisOrb img{width:100%!important;height:100%!important;object-fit:cover!important;border:0!important}
+ .irisStage .irFace{width:auto!important;height:min(36dvh,80vw,360px)!important;mask-image:linear-gradient(black 75%,transparent)!important;object-fit:contain!important}
+ .irisStage.expanded .irFace{height:11dvh!important}
+ .irisStage #ir-log p{margin:6px auto!important;color:white!important;background:transparent!important;border:none!important;padding:0!important;white-space:pre-line}
+ .irisStage #ir-log p:not(:first-child){font:17px/1.45 system-ui!important}
+ .irisStage #ir-log p:first-child{font:clamp(20px,3dvh,28px)/1.25 Georgia!important}
+ .irisStage header b{font-size:clamp(15px,3vw,24px)!important;text-align:center;overflow-wrap:anywhere}
+ .irisStage .irDrawer{width:100%;overflow:auto;max-height:35dvh;color:#daf0ee;display:grid;gap:8px;padding:5px}
+ .irisStage .irDrawer>div,.irisStage .irDrawer>form{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+ .irisStage .irDrawer details{background:white;color:#162f46;padding:10px;border-radius:12px;text-align:left}
+ .irisStage .irDrawer button,.irisStage .irDrawer a{border:1px solid #b99b65!important;background:#0c3039!important;color:#ffdf9d!important;border-radius:18px!important;font:15px system-ui!important;padding:8px!important}
+ .irisStage .irDrawer select{max-width:100%;padding:9px;font:16px system-ui}
+ .irisStage footer small{color:white!important;max-width:440px}
+ .irisStage .irMic{font-size:0!important;padding:6px!important;display:grid!important;place-items:center}
+ .irisStage .irMic svg{width:34px;height:34px}
+ .irisStage .irMic[aria-pressed=true]{box-shadow:0 0 0 6px #efc36e40}
+ .irisStage #ir-next{color:#ffda8e!important;font-size:15px!important}
+ .irisStage .irEntry{display:flex!important;flex-wrap:nowrap!important;width:100%;gap:6px}
+ .irisStage .irEntry input{min-width:0!important;flex:1;color:#123!important;background:white!important}
+ .irisStage .irEntry[hidden],.irisStage .irMic[hidden],body button.irisOrb.irisOrb[hidden]{display:none!important}
+ dialog.irisStage .irDrawer details *{max-width:100%}dialog.irisStage .irDrawer details input{background:white!important;color:#123!important}dialog.irisStage .irDrawer p{color:inherit!important}dialog.irisStage .irDrawer details p{color:#123!important}dialog.irisStage .irDrawer summary{cursor:pointer}dialog.irisStage .irDrawer>div{background:transparent}dialog.irisStage .irDrawer .iris-note,dialog.irisStage .irDrawer .acsa-iris-note{color:#cfdfe4!important}html.iris-open{overflow:hidden!important}
+ `;
+ style.textContent=style.textContent.replaceAll("dialog.irisStage.irisStage","#"+dlg.id+".irisStage").replaceAll("button.irisOrb.irisOrb","#"+launch.id+".irisOrb");
+ document.head.append(style);
+ dlg.classList.add("irisStage");launch.classList.add("irisOrb");launch.setAttribute("aria-label","Consultá a IRIS");face.classList.add("irFace");form.classList.add("irEntry");
+ const make=(tag,t)=>{const x=document.createElement(tag);if(t)x.textContent=t;return x};
+ const h=make("header"),b=make("b"),main=make("main"),foot=make("footer"),read=make("button"),guideBtn=make("button"),drawer=make("div"),log=make("div"),more=make("button"),notice=make("small");
+ if(logo)b.append(logo);b.append(title);title.style.cssText="font:inherit;letter-spacing:normal;color:white";close.textContent="←";close.setAttribute("aria-label","Volver");read.setAttribute("aria-label","Leer respuesta");h.append(close,b,read);
+ log.id="ir-log";log.append(reply);guideBtn.id="ir-next";drawer.className="irDrawer";drawer.hidden=true;form.hidden=true;
+ const extra=[...body.children].filter(x=>x!==options&&x!==form&&x!==picker&&x!==status&&x!==mic&&!x.contains(mic)&&!x.classList.contains("iris-visual")&&!x.classList.contains("acsa-iris-visual"));
+ body.replaceChildren();if(picker)drawer.append(picker);drawer.append(options,...extra);
+ main.append(face,make("strong","IRIS"),log,guideBtn,form,drawer);
+ foot.innerHTML='<div id="ir-wave" aria-hidden="true"></div><nav><button id="ir-text">Escribir</button><a target="_blank" rel="noopener noreferrer">WhatsApp</a></nav>';
+ const el=id=>foot.querySelector("#ir-"+id),nav=foot.querySelector("nav"),wa=nav.querySelector("a"),micBtn=make("button");
+ micBtn.className="irMic";micBtn.hidden=mic.hidden;mic.hidden=true;nav.insertBefore(micBtn,wa);nav.before(notice);foot.append(more);dlg.replaceChildren(h,main,foot);
+ const icon=d=>'<svg width="26" height="26" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>';
+ read.innerHTML=icon("M3 9H7L12 5V19L7 15H3Z M16 8Q20 12 16 16 M19 5Q26 12 19 19");
+ micBtn.innerHTML=icon("M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0Z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4m-4 0h8");
+ el("text").insertAdjacentHTML("afterbegin",icon("M14 4H4v16h16V10 M10 14l1-4 8-8 3 3-8 8Z"));
+ wa.insertAdjacentHTML("afterbegin",icon("M4 17a10 10 0 1 1 4 4l-6 1Z M8 7q-2 5 5 9t3-3l-2 1-4-4 1-2Z"));
+ el("wave").innerHTML=Array.from({length:21},(_,i)=>'<i style="height:'+(5+Math.round(22*Math.abs(Math.cos(i*1.32))*(1-Math.abs(i-10)/11)))+'px;animation-delay:-'+i*97+'ms"></i>').join("");
+
+ const reduced=matchMedia("(prefers-reduced-motion: reduce)");if(!reduced.matches)mini.src=rest;
+ function expand(on){drawer.hidden=!on;more.textContent=on?"Cerrar opciones":"⊞　Ver opciones";more.setAttribute("aria-expanded",String(on));dlg.classList.toggle("expanded",on||!form.hidden)}
+ function sync(){const active=mic.getAttribute("aria-pressed")==="true";micBtn.setAttribute("aria-pressed",String(active));micBtn.setAttribute("aria-label",active?"Detener voz":"Hablar con IRIS");notice.textContent=active?status.textContent:micBtn.hidden?"Podés escribir tu consulta":status.textContent.match(/autoriz|no pude|disponible\.|interrump/i)?status.textContent:"Tocá el micrófono para hablar";dlg.dataset.phase=active?(/respondiendo/i.test(status.textContent)?"speaking":"listening"):"idle";const url=contact();wa.hidden=!url;if(url)wa.href=url}
+ let reading=false;const quiet=()=>{if(reading)window.speechSynthesis?.cancel();reading=false};
+ read.hidden=!window.speechSynthesis;read.onclick=()=>{if(reading){quiet();return}stop();const u=new SpeechSynthesisUtterance(reply.textContent);u.lang="es-AR";reading=true;u.onend=u.onerror=()=>{reading=false;sync()};dlg.dataset.phase="speaking";speechSynthesis.speak(u)};
+ micBtn.onclick=()=>{quiet();form.hidden=true;expand(false);mic.click();sync()};
+ el("text").onclick=()=>{quiet();stop();form.hidden=!form.hidden;expand(false);if(!form.hidden)form.querySelector("input").focus()};
+ more.onclick=()=>expand(drawer.hidden);wa.onclick=()=>{stop();quiet()};
+ const observer=new MutationObserver(sync);observer.observe(status,{subtree:true,childList:true,characterData:true});observer.observe(mic,{attributes:true,attributeFilter:["aria-pressed"]});
+ new MutationObserver(()=>{log.scrollTop=0;sync()}).observe(reply,{childList:true,characterData:true,subtree:true});
+ drawer.addEventListener("click",e=>{if(e.target.closest("button")&&options.contains(e.target)&&!e.target.closest('[data-iris-question="team"]'))expand(false)});
+ function refresh(){const [hint,label,act]=guide();guideBtn.textContent=label;guideBtn.onclick=act;guideBtn.title=hint;return hint}
+ new MutationObserver(()=>{if(dlg.open){document.documentElement.classList.add("iris-open");form.hidden=true;expand(false);sync();const hint=refresh();if(hint)reply.textContent=hint;dlg.scrollTop=0}}).observe(dlg,{attributes:true,attributeFilter:["open"]});
+ dlg.addEventListener("close",()=>{quiet();document.documentElement.classList.remove("iris-open");form.reset()});
+ expand(false);sync();
 }
 function ready(){if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else queueMicrotask(init);}
 window.addEventListener("tenantReady",ready);window.addEventListener("load",init,{once:true});ready();
