@@ -250,6 +250,7 @@ async function init(){
  function submitQuery(raw,fromVoice=false){
   if(queryTimer||closeTimer||!dialog.open)return;if(!fromVoice)voiceController?.stop();else voiceController?.pause();
   const q=String(raw).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();if(!q)return;
+  if(/como sigo|que hago ahora|siguiente paso/.test(q)){field.value="";reply.textContent=dialog.irisGuide();setVisual("orientando",2500);if(fromVoice)speakResponse(reply.textContent);return}
   field.value="";ask.disabled=true;field.readOnly=true;setVisual("pensando");reply.textContent="Estoy buscando la orientación adecuada…";options.replaceChildren();
   queryTimer=setTimeout(()=>{cancelQuery();if(!dialog.open)return;const key=resolveContext(q,session);signal(key==="unrecognized"?"query-unrecognized":"query-recognized");session=prepareContext(q,session,key);render(key);},motion.matches?0:350);
  }
@@ -422,7 +423,7 @@ function irisStage({dlg,launch,body,head,title,close,face,mini,reply,options,for
  dlg.classList.add("irisStage");launch.classList.add("irisOrb");launch.setAttribute("aria-label","Consultá a IRIS");face.classList.add("irFace");form.classList.add("irEntry");
  const make=(tag,t)=>{const x=document.createElement(tag);if(t)x.textContent=t;return x};
  const h=make("header"),b=make("b"),main=make("main"),foot=make("footer"),read=make("button"),guideBtn=make("button"),drawer=make("div"),log=make("div"),more=make("button"),notice=make("small");
- if(logo)b.append(logo);b.append(title);title.style.cssText="font:inherit;letter-spacing:normal;color:white";close.textContent="←";close.setAttribute("aria-label","Volver");read.setAttribute("aria-label","Leer respuesta");h.append(close,b,read);
+ if(logo)b.append(logo);title.textContent=title.textContent.replace(/^IRIS · /,"");b.append(title);title.style.cssText="font:inherit;letter-spacing:normal;color:white";close.textContent="←";close.setAttribute("aria-label","Volver");read.setAttribute("aria-label","Leer respuesta");h.append(close,b,read);
  log.id="ir-log";log.append(reply);guideBtn.id="ir-next";drawer.className="irDrawer";drawer.hidden=true;form.hidden=true;
  const extra=[...body.children].filter(x=>x!==options&&x!==form&&x!==picker&&x!==status&&x!==mic&&!x.contains(mic)&&!x.classList.contains("iris-visual")&&!x.classList.contains("acsa-iris-visual"));
  body.replaceChildren();if(picker)drawer.append(picker);drawer.append(options,...extra);
@@ -448,7 +449,7 @@ function irisStage({dlg,launch,body,head,title,close,face,mini,reply,options,for
  const observer=new MutationObserver(sync);observer.observe(status,{subtree:true,childList:true,characterData:true});observer.observe(mic,{attributes:true,attributeFilter:["aria-pressed"]});
  new MutationObserver(()=>{log.scrollTop=0;sync()}).observe(reply,{childList:true,characterData:true,subtree:true});
  drawer.addEventListener("click",e=>{if(e.target.closest("button")&&options.contains(e.target)&&!e.target.closest('[data-iris-question="team"]'))expand(false)});
- function refresh(){const [hint,label,act]=guide();guideBtn.textContent=label;guideBtn.onclick=act;guideBtn.title=hint;return hint}
+ dlg.irisGuide=()=>{const [hint,label]=guide();return [hint,label].filter(Boolean).join(" · ")};const again=make("button","Cómo sigo");again.onclick=()=>{stop();reply.textContent=dlg.irisGuide();expand(false)};drawer.prepend(again);function refresh(){const [hint,label,act]=guide();guideBtn.textContent=label;guideBtn.onclick=act;guideBtn.title=hint;return hint}
  new MutationObserver(()=>{if(dlg.open){document.documentElement.classList.add("iris-open");form.hidden=true;expand(false);sync();const hint=refresh();if(hint)reply.textContent=hint;dlg.scrollTop=0}}).observe(dlg,{attributes:true,attributeFilter:["open"]});
  dlg.addEventListener("close",()=>{quiet();document.documentElement.classList.remove("iris-open");form.reset()});
  expand(false);sync();
