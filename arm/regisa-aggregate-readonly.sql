@@ -1,0 +1,30 @@
+-- Run ONLY in Primary/YUNA. Aggregate, read-only.
+with bounds as (select now() observed,(now() at time zone 'America/Argentina/Buenos_Aires')::date local_day,date_trunc('month',now() at time zone 'America/Argentina/Buenos_Aires') at time zone 'America/Argentina/Buenos_Aires' month_start)
+select jsonb_build_object('observed',b.observed,'local_day',b.local_day,'metrics',jsonb_build_object(
+'profiles_total',(select count(*) from public.regisa_profile_catalog),
+'profiles_intake_open',(select count(*) from public.regisa_profile_catalog where intake_open),
+'programs_total',(select count(*) from public.regisa_programs),
+'programs_enabled',(select count(*) from public.regisa_programs where enabled),
+'global_intake_open',(select case when count(*)=1 and bool_and(intake_open) then 1 else 0 end from public.regisa_release_controls),
+'global_commercial_open',(select case when count(*)=1 and bool_and(commercial_open) then 1 else 0 end from public.regisa_release_controls),
+'applications_month',(select count(*) from public.regisa_applications where created_at>=b.month_start),
+'applications_submitted',(select count(*) from public.regisa_applications where status='submitted'),
+'applications_under_review',(select count(*) from public.regisa_applications where status='under_review'),
+'applications_needs_documents',(select count(*) from public.regisa_applications where status='needs_documents'),
+'applications_admitted',(select count(*) from public.regisa_applications where status='admitted'),
+'applications_rejected',(select count(*) from public.regisa_applications where status='rejected'),
+'applications_draft',(select count(*) from public.regisa_applications where status='draft'),
+'exams_passed',(select count(*) from public.regisa_attempts where status='passed'),
+'exams_failed',(select count(*) from public.regisa_attempts where status='failed'),
+'exams_in_progress',(select count(*) from public.regisa_attempts where status='in_progress'),
+'credentials_issued',(select count(*) from public.regisa_credentials where kind='competency'),
+'credentials_current',(select count(*) from public.regisa_credentials where kind='competency' and revoked_at is null and (expires_at is null or expires_at>now())),
+'credentials_revoked',(select count(*) from public.regisa_credentials where kind='competency' and revoked_at is not null),
+'orders_open',(select count(*) from public.regisa_orders where status in ('creating','checkout') and (expires_at is null or expires_at>now())),
+'orders_review',(select count(*) from public.regisa_orders where status='review' or (status='paid' and (paid_at is null or payment_id is null))),
+'recorded_paid_month',(select count(*) from public.regisa_orders where status='paid' and currency='ARS' and paid_at>=b.month_start and payment_id is not null),
+'recorded_paid_month_ars_cents',(select coalesce(sum(amount_cents),0)::bigint from public.regisa_orders where status='paid' and currency='ARS' and paid_at>=b.month_start and payment_id is not null),
+'institution_leads_month',(select count(*) from public.regisa_institution_leads where created_at>=b.month_start),
+'institution_leads_new',(select count(*) from public.regisa_institution_leads where status='new'),
+'profile_requests_open',(select count(*) from public.regisa_profile_requests where status in ('new','review'))
+)) snapshot from bounds b;
